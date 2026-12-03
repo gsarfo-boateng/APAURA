@@ -11,6 +11,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -134,7 +136,14 @@ final class ScCanonicalOutputAdapter {
                 "delta_pau"
         );
 
+        // SC_ARCHITECTURE_EXPORT_REPAIR: architecture is not a mechanism call.
         Map<String, Span> spans = spans(sites);
+        Map<String, Architecture> architectures = loadArchitectures(outDir);
+        Map<String, FamilyScope> scopes = loadFamilyScopes(sites, args);
+        double fdrThreshold = Double.parseDouble(arg(args, "--fdr", "0.05"));
+        double minTvd = Double.parseDouble(arg(args, "--min-tvd",
+                arg(args, "--min-delta", "0.10")));
+        Map<String, String> mechanisms = new LinkedHashMap<String, String>();
 
         List<String[]> apaRows = new ArrayList<String[]>();
         List<String[]> eventRows = new ArrayList<String[]>();
@@ -151,9 +160,30 @@ final class ScCanonicalOutputAdapter {
                 );
             }
 
-            Evidence evidence = selectEvidence(genes, row);
-            String apaChange = genes.get(row, "apa_change");
-            String eventId = eventId(group, geneId);
+            String k = key(group, geneId);
+            Architecture architecture = architectures.get(k);
+            if (architecture == null) {
+                if (!architectures.isEmpty()) {
+                    throw new IOException("Missing architecture annotation for " + k);
+                }
+                architecture = new Architecture("UNRESOLVED", "UNRESOLVED");
+            }
+            String mechanism = supportedMechanism(architecture, scopes.get(k));
+            mechanisms.put(k, mechanism);
+            boolean tutr = "TUTR".equals(mechanism);
+            // A one-to-one ALE PAS/family mapping makes PAS redistribution
+            // equivalent to terminal-family redistribution. Otherwise the
+            // full gene distribution is not a mechanism-specific test.
+            Evidence evidence = tutr ? selectEvidence(genes, row)
+                    : distributionEvidence(genes, row);
+            boolean changed = evidence.valid && evidence.q <= fdrThreshold
+                    && (tutr ? "yes".equals(genes.get(row, "apa_change"))
+                    : parse(genes.get(row, "apd")) >= minTvd);
+            String direction = !evidence.valid ? "not_tested"
+                    : !changed ? "stable"
+                    : tutr ? genes.get(row, "apa_direction") : "redistribution";
+            boolean mechanismChanged = changed && !"none".equals(mechanism);
+            String primary = mechanismChanged ? mechanism : "none";
 
             apaRows.add(new String[]{
                     group,
@@ -164,39 +194,45 @@ final class ScCanonicalOutputAdapter {
                     geneId,
                     genes.get(row, "gene_symbol"),
                     "NA",
-                    "TUTR",
-                    genes.get(row, "apa_direction"),
-                    "yes".equals(apaChange) ? "TUTR" : "none",
-                    "TUTR",
+                    architecture.name,
+                    direction,
+                    primary,
+                    primary,
                     genes.get(row, "n_sites"),
                     genes.get(row, "apd"),
                     evidence.pvalue,
                     evidence.fdr,
             });
 
-            eventRows.add(new String[]{
-                    group,
-                    genes.get(row, "chrom"),
-                    Long.toString(span.start),
-                    Long.toString(span.end),
-                    genes.get(row, "strand"),
-                    geneId,
-                    genes.get(row, "gene_symbol"),
-                    "NA",
-                    eventId,
-                    "TUTR",
-                    genes.get(row, "n_sites"),
-                    genes.get(row, "apa_direction"),
-                    genes.get(row, "apd"),
-                    evidence.pvalue,
-                    evidence.fdr,
-            });
+            // No fabricated events for MIXED, unresolved or ambiguous mappings.
+            if (!"none".equals(mechanism)) {
+                eventRows.add(new String[]{
+                        group,
+                        genes.get(row, "chrom"),
+                        Long.toString(span.start),
+                        Long.toString(span.end),
+                        genes.get(row, "strand"),
+                        geneId,
+                        genes.get(row, "gene_symbol"),
+                        "NA",
+                        eventId(group, geneId, mechanism),
+                        mechanism,
+                        genes.get(row, "n_sites"),
+                        direction,
+                        genes.get(row, "apd"),
+                        evidence.pvalue,
+                        evidence.fdr,
+                });
+            }
         }
 
         for (String[] row : sites.rows) {
             String group = sites.get(row, "group");
             String geneId = sites.get(row, "gene_id");
-
+            String mechanism = mechanisms.get(key(group, geneId));
+            if (mechanism == null) {
+                throw new IOException("Site has no canonical gene: " + geneId);
+            }
             siteRows.add(new String[]{
                     group,
                     sites.get(row, "chrom"),
@@ -204,8 +240,8 @@ final class ScCanonicalOutputAdapter {
                     sites.get(row, "strand"),
                     geneId,
                     sites.get(row, "gene_symbol"),
-                    eventId(group, geneId),
-                    "TUTR",
+                    "none".equals(mechanism) ? "NA" : eventId(group, geneId, mechanism),
+                    mechanism,
                     sites.get(row, "site_id"),
                     sites.get(row, "site_rank"),
                     sites.get(row, "control_pau"),
@@ -279,7 +315,12 @@ final class ScCanonicalOutputAdapter {
                 "positions copied unchanged from the single-cell --sites table; "
                         + "start/end are the analyzed PAS span"
         );
-        info.put("mechanism_scope", "TUTR");
+        info.put("mechanism_scope", "TUTR when all PAS map to one high-confidence terminal family; "
+                + "ALE redistribution when PAS and families map one-to-one; "
+                + "MIXED/unresolved genes have gene-level usage only, no mechanism-specific events");
+        info.put("architecture_source", "all_results.with_architecture.tsv; "
+                + "missing architecture sidecars imply UNRESOLVED");
+        info.put("site_mechanism_unassigned", "none; event_id=NA; PAU retained");
         info.put(
                 "min_sample_count",
                 arg(args, "--min-sample-count", "5")
@@ -301,14 +342,16 @@ final class ScCanonicalOutputAdapter {
         );
         info.put(
                 "canonical_pvalue_fdr",
-                "for REPLICATED_DIFFERENTIAL rows, choose the p/q pair with "
-                        + "the lower FDR between the primary test and the formal "
-                        + "SAMPLE_LABEL_PERMUTATION_JS distribution test; "
-                        + "otherwise NA"
+                "TUTR retains legacy lower-q selection among replicated primary and formal distribution tests; "
+                        + "all other architectures use only replicated SAMPLE_LABEL_PERMUTATION_JS; "
+                        + "otherwise NA; separate original tests retained; no patient blocking"
         );
         info.put(
                 "classification",
-                "copied unchanged from ScApaUsageHarmonizer apa_change and apa_direction"
+                "formal support required; TUTR retains harmonizer direction; "
+                        + "non-TUTR reports redistribution only with formal distribution support and APD threshold; "
+                        + "stable means no supported call; not_tested means no eligible evidence; "
+                        + "observed directions remain in apaura_usage.tsv"
         );
         info.put(
                 "site_statistics",
@@ -324,6 +367,101 @@ final class ScCanonicalOutputAdapter {
                 outDir.resolve("run_info.txt").toFile(),
                 info
         );
+    }
+
+    private static final class Architecture {
+        final String name;
+        final String confidence;
+        Architecture(String name, String confidence) {
+            if (!"TUTR".equals(name) && !"ALE".equals(name)
+                    && !"MIXED".equals(name) && !"SINGLE_PAS".equals(name)
+                    && !"UNRESOLVED".equals(name)) {
+                throw new IllegalArgumentException("Unknown single-cell architecture: " + name);
+            }
+            this.name = name;
+            this.confidence = confidence;
+        }
+    }
+
+    private static final class FamilyScope {
+        final Set<String> families = new HashSet<String>();
+        int siteCount;
+        boolean complete = true;
+    }
+
+    private static Map<String, Architecture> loadArchitectures(Path outDir) throws IOException {
+        Map<String, Architecture> result = new LinkedHashMap<String, Architecture>();
+        Path path = outDir.resolve("all_results.with_architecture.tsv");
+        if (!Files.isRegularFile(path)) return result;
+        Table table = Table.read(path);
+        table.require("group", "gene_id", "apa_architecture", "architecture_confidence");
+        for (String[] row : table.rows) {
+            String k = key(table.get(row, "group"), table.get(row, "gene_id"));
+            Architecture a = new Architecture(table.get(row, "apa_architecture"),
+                    table.get(row, "architecture_confidence"));
+            if (result.put(k, a) != null) throw new IOException("Duplicate architecture: " + k);
+        }
+        return result;
+    }
+
+    private static Map<String, FamilyScope> loadFamilyScopes(Table sites, String[] args) throws IOException {
+        Map<String, String> families = new LinkedHashMap<String, String>();
+        String input = argOrNull(args, "--sites");
+        if (input != null) {
+            String prefix = input.endsWith(".tsv") ? input.substring(0, input.length()-4) : input;
+            Path path = java.nio.file.Paths.get(prefix + ".site_architecture.tsv");
+            if (Files.isRegularFile(path)) {
+                Table t = Table.read(path);
+                t.require("gene_id", "site_id", "terminal_exon_family_n", "terminal_exon_families");
+                Set<String> seen = new HashSet<String>();
+                for (String[] row : t.rows) {
+                    String k = key(t.get(row, "gene_id"), t.get(row, "site_id"));
+                    if (!seen.add(k)) throw new IOException("Duplicate site architecture: " + k);
+                    String family = t.get(row, "terminal_exon_families");
+                    if ("1".equals(t.get(row, "terminal_exon_family_n"))
+                            && !family.isEmpty() && !"NA".equalsIgnoreCase(family)
+                            && !".".equals(family) && !family.contains(";")) {
+                        families.put(k, family);
+                    }
+                }
+            }
+        }
+        Map<String, FamilyScope> result = new LinkedHashMap<String, FamilyScope>();
+        Set<String> seen = new HashSet<String>();
+        for (String[] row : sites.rows) {
+            String group = sites.get(row, "group");
+            String gene = sites.get(row, "gene_id");
+            String site = sites.get(row, "site_id");
+            String k = key(group, gene);
+            if (!seen.add(k + "\t" + site)) throw new IOException("Duplicate canonical PAS: " + site);
+            FamilyScope scope = result.get(k);
+            if (scope == null) {
+                scope = new FamilyScope();
+                result.put(k, scope);
+            }
+            scope.siteCount++;
+            String family = families.get(key(gene, site));
+            if (family == null) scope.complete = false;
+            else scope.families.add(family);
+        }
+        return result;
+    }
+
+    private static String supportedMechanism(Architecture a, FamilyScope scope) {
+        if (!"HIGH".equals(a.confidence) || scope == null || !scope.complete || scope.siteCount < 2) {
+            return "none";
+        }
+        if ("TUTR".equals(a.name) && scope.families.size() == 1) return "TUTR";
+        if ("ALE".equals(a.name) && scope.families.size() == scope.siteCount) return "ALE";
+        return "none";
+    }
+
+    private static Evidence distributionEvidence(Table t, String[] row) {
+        if (!"REPLICATED_DIFFERENTIAL".equals(t.get(row, "analysis_mode"))
+                || !"SAMPLE_LABEL_PERMUTATION_JS".equals(t.get(row, "distribution_test"))) {
+            return Evidence.na();
+        }
+        return Evidence.of(t.get(row, "distribution_pvalue"), t.get(row, "distribution_qvalue"));
     }
 
     private static Evidence selectEvidence(
@@ -389,11 +527,8 @@ final class ScCanonicalOutputAdapter {
         return group + "\t" + geneId;
     }
 
-    private static String eventId(
-            String group,
-            String geneId
-    ) {
-        return group + "|" + geneId + "|TUTR";
+    private static String eventId(String group, String geneId, String mechanism) {
+        return group + "|" + geneId + "|" + mechanism;
     }
 
     private static void writeTsv(

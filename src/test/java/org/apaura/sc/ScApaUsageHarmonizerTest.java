@@ -43,6 +43,8 @@ class ScApaUsageHarmonizerTest {
                 "SAMPLE_LABEL_PERMUTATION_JS",
                 "STABLE");
 
+        writeArchitecture(dir, out, "ALL", "TUTR", "TE1", "TE1", "TE1", "TE1");
+
         ScApaUsageHarmonizer.run(new String[]{
                 "compare",
                 "--sites", dir.resolve("sites.tsv").toString(),
@@ -132,6 +134,19 @@ class ScApaUsageHarmonizerTest {
         // C1 PAU(P1)=0.9 and C2 PAU(P1)=0.1; the biological-sample mean is 0.5.
         assertEquals(0.5, Double.parseDouble(p1[controlPau]), 1.0e-9);
         assertEquals(0.5, Double.parseDouble(p1[treatedPau]), 1.0e-9);
+
+        // Coordinates alone must not imply tandem UTR architecture.
+        Table canonical = firstDataRow(out.resolve("apa.tsv"));
+        assertEquals("UNRESOLVED", canonical.s("apa_architecture"));
+        assertEquals("none", canonical.s("primary_mechanism"));
+        assertEquals("not_tested", canonical.s("apa_direction"));
+        assertEquals(1, Files.readAllLines(out.resolve("apa_events.tsv"),
+                StandardCharsets.UTF_8).size());
+        Table site = firstDataRow(out.resolve("apa_sites.tsv"));
+        assertEquals("none", site.s("mechanism"));
+        assertEquals("NA", site.s("event_id"));
+        assertEquals(0.5, site.d("control_usage"), 1.0e-9);
+        assertEquals(0.5, site.d("case_usage"), 1.0e-9);
     }
 
     @Test
@@ -172,6 +187,8 @@ class ScApaUsageHarmonizerTest {
                 "WELCH_T_SAMPLE_UTR_INDEX",
                 "FISHER_POOLED_DESCRIPTIVE",
                 "LENGTHENING");
+
+        writeArchitecture(dir, out, "T::CD4", "TUTR", "TE1", "TE1");
 
         ScApaUsageHarmonizer.run(new String[]{
                 "compare",
@@ -287,6 +304,102 @@ class ScApaUsageHarmonizerTest {
         assertTrue(runInfo.contains(
                 "output_schema_variant=single-cell-grouped"
         ));
+    }
+
+    // SC_ARCHITECTURE_REGRESSION_FIXTURES
+    // These sidecars represent the inputs to the harmonizer/export stage,
+    // not a replacement for the architecture engine's own GTF tests.
+    private static void writeArchitecture(Path dir, Path out, String group,
+            String architecture, String... families) throws Exception {
+        String confidence = "UNRESOLVED".equals(architecture) ? "UNRESOLVED" : "HIGH";
+        write(out.resolve("all_results.with_architecture.tsv"),
+                "group\tgene_id\tapa_architecture\tarchitecture_confidence\n"
+                        + group + "\tG1\t" + architecture + "\t" + confidence + "\n");
+        StringBuilder site = new StringBuilder(
+                "gene_id\tsite_id\tterminal_exon_family_n\tterminal_exon_families\n");
+        for (int i = 0; i < families.length; i++) {
+            String family = families[i];
+            site.append("G1\tP").append(i + 1).append("\t")
+                    .append(family.equals("NA") ? "0" : "1").append("\t")
+                    .append(family).append("\n");
+        }
+        write(dir.resolve("sites.site_architecture.tsv"), site.toString());
+    }
+
+    @Test
+    void canonicalExportPreservesArchitectureWithoutInventingMechanisms()
+            throws Exception {
+        String[][] cases = {
+                {"ALE", "ALE", "TE1", "TE2", "TE3", "TE4"},
+                {"MIXED", "none", "TE1", "TE1", "TE2", "TE3"},
+                {"UNRESOLVED", "none", "TE1", "NA", "TE2", "TE3"},
+                {"ALE", "none", "TE1", "TE2", "TE3", "NA"}
+        };
+        for (String[] fixture : cases) {
+            String architecture = fixture[0];
+            String mechanism = fixture[1];
+            Path dir = Files.createTempDirectory("apaura-sc-architecture-");
+            Path out = Files.createDirectories(dir.resolve("out"));
+            write(dir.resolve("sites.tsv"),
+                    "site_id\tgene_id\tgene_symbol\tchrom\tposition\tstrand\n"
+                            + "P1\tG1\tG1\tchr1\t100\t+\n"
+                            + "P2\tG1\tG1\tchr1\t200\t+\n"
+                            + "P3\tG1\tG1\tchr1\t300\t+\n"
+                            + "P4\tG1\tG1\tchr1\t400\t+\n");
+            write(dir.resolve("samples.tsv"),
+                    "sample_id\tcondition\nC1\tcontrol\nC2\tcontrol\n"
+                            + "T1\ttreated\nT2\ttreated\n");
+            write(dir.resolve("counts.tsv"),
+                    "sample_id\tgroup\tsite_id\tcount\n"
+                            + sample("C1", 25, 25, 25, 25)
+                            + sample("C2", 25, 25, 25, 25)
+                            + sample("T1", 19, 31, 19, 31)
+                            + sample("T2", 19, 31, 19, 31));
+            writeLegacy(out.resolve("all_results.tsv"), "ALL", "G1", 4,
+                    "REPLICATED_DIFFERENTIAL", "0.50", "0.54", "0.04",
+                    "0.50", "0.50", "0.01", "0.01",
+                    "WELCH_T_SAMPLE_UTR_INDEX", "SAMPLE_LABEL_PERMUTATION_JS", "STABLE");
+            writeArchitecture(dir, out, "ALL", architecture,
+                    fixture[2], fixture[3], fixture[4], fixture[5]);
+            ScApaUsageHarmonizer.run(new String[]{
+                    "compare", "--sites", dir.resolve("sites.tsv").toString(),
+                    "--samples", dir.resolve("samples.tsv").toString(),
+                    "--counts", dir.resolve("counts.tsv").toString(),
+                    "--control", "control", "--treated", "treated",
+                    "--min-tvd", "0.10", "--out", out.toString()
+            });
+            Table gene = firstDataRow(out.resolve("apa.tsv"));
+            assertEquals(architecture, gene.s("apa_architecture"));
+            assertEquals(mechanism, gene.s("primary_mechanism"));
+            assertEquals(mechanism, gene.s("changed_mechanisms"));
+            assertEquals("redistribution", gene.s("apa_direction"));
+            assertEquals(0.12, gene.d("effect_size"), 1.0e-9);
+            assertEquals(0.01, gene.d("pvalue"), 1.0e-9);
+            assertEquals(0.01, gene.d("fdr"), 1.0e-9);
+
+            List<String> eventRows = Files.readAllLines(out.resolve("apa_events.tsv"),
+                    StandardCharsets.UTF_8);
+            Table pas = firstDataRow(out.resolve("apa_sites.tsv"));
+            assertEquals(5, Files.readAllLines(out.resolve("apa_sites.tsv"),
+                    StandardCharsets.UTF_8).size());
+            assertEquals(0.25, pas.d("control_usage"), 1.0e-9);
+            assertEquals(0.19, pas.d("case_usage"), 1.0e-9);
+            assertEquals(-0.06, pas.d("delta_usage"), 1.0e-9);
+            assertEquals("NA", pas.s("pvalue"));
+            assertEquals("NA", pas.s("fdr"));
+            assertEquals(mechanism, pas.s("mechanism"));
+            if ("ALE".equals(mechanism)) {
+                assertEquals(2, eventRows.size());
+                Table event = firstDataRow(out.resolve("apa_events.tsv"));
+                assertEquals("ALE", event.s("mechanism"));
+                assertEquals("ALL|G1|ALE", event.s("event_id"));
+                assertEquals(event.s("event_id"), pas.s("event_id"));
+                assertEquals("redistribution", event.s("apa_direction"));
+            } else {
+                assertEquals(1, eventRows.size());
+                assertEquals("NA", pas.s("event_id"));
+            }
+        }
     }
 
     private static String sample(String id, int a, int b, int c, int d) {
