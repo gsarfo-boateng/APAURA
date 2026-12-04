@@ -55,6 +55,9 @@ public final class LongReadCanonicalAdapter {
             DifferentialApa.Results differential,
             Map<String, ArchitectureAnalysis.Metrics> architecture
     ) throws IOException {
+        boolean threePrimeSeq = inputFormat != null
+                && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
+
         Map<String, List<SiteCluster>> sitesByGene = groupSites(retainedSites);
         Map<String, List<DifferentialApa.SiteResult>> testsByGene =
                 groupTests(differential.sites);
@@ -86,7 +89,8 @@ public final class LongReadCanonicalAdapter {
                     gene,
                     geneSites,
                     geneTests,
-                    metrics
+                    metrics,
+                    threePrimeSeq
             ));
 
             for (String mechanism : EVENT_MECHANISMS) {
@@ -230,6 +234,59 @@ public final class LongReadCanonicalAdapter {
                 "Benjamini-Hochberg adjustment across tested PAS"
         );
 
+        if (!threePrimeSeq) {
+            info.put(
+                    "apa_summary_statistics_version",
+                    "2"
+            );
+            info.put(
+                    "apa_summary_number_sites",
+                    "all retained PAS assigned to the gene"
+            );
+            info.put(
+                    "apa_summary_effect_size",
+                    "gene-level APD total variation distance"
+            );
+            info.put(
+                    "apa_summary_pvalue",
+                    "gene-level tie-adjusted ECDF maximum-distance test"
+            );
+            info.put(
+                    "apa_summary_fdr",
+                    "BH-adjusted gene-level ECDF test p-value"
+            );
+            info.put(
+                    "gene_statistical_method",
+                    "tie-aware normal approximation using pooled transcript ends"
+            );
+            info.put(
+                    "gene_replicate_aware",
+                    "false"
+            );
+            info.put(
+                    "gene_statistical_scope",
+                    "exploratory pooled gene-level distribution evidence"
+            );
+            info.put(
+                    "gene_test_eligibility",
+                    "at least two retained PAS and an evaluable ECDF comparison"
+            );
+            info.put(
+                    "classification_support",
+                    "gene statistics reported independently of mechanism calls; "
+                    + "mechanism calls retain existing site-level FDR "
+                    + "and mechanism effect thresholds"
+            );
+            info.put(
+                    "event_statistical_scope",
+                    "site-derived evidence; not an independent event-level test"
+            );
+            info.put(
+                    "missing_statistics",
+                    "NA denotes unavailable or inapplicable statistical evidence"
+            );
+        }
+
         CanonicalOutputWriter.writeRunInfo(
                 new File(outputDirectory, "run_info.txt"),
                 info
@@ -240,7 +297,8 @@ public final class LongReadCanonicalAdapter {
             DifferentialApa.GeneResult gene,
             List<SiteCluster> sites,
             List<DifferentialApa.SiteResult> tests,
-            ArchitectureAnalysis.Metrics metrics
+            ArchitectureAnalysis.Metrics metrics,
+            boolean threePrimeSeq
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
@@ -262,8 +320,20 @@ public final class LongReadCanonicalAdapter {
         row.put("changed_mechanisms", gene.changedMechanisms);
         row.put("primary_mechanism", primary);
 
-        // RUN3SEQ_CANONICAL_DM
-        if (Double.isFinite(gene.compositionPvalue)
+        // Gene-level statistics are independent of mechanism significance.
+        if (!threePrimeSeq) {
+            boolean tested = gene.nSites >= 2
+                    && gene.ksMaxDiffAt0 >= 0
+                    && Double.isFinite(gene.ksPvalue)
+                    && Double.isFinite(gene.ksFdr);
+
+            row.put("number_sites", Integer.toString(gene.nSites));
+            row.put("effect_size", fmt(gene.apd));
+            row.put("pvalue", tested ? fmt(gene.ksPvalue) : "NA");
+            row.put("fdr", tested ? fmt(gene.ksFdr) : "NA");
+
+        // Preserve existing protocol-aware 3'-seq reporting.
+        } else if (Double.isFinite(gene.compositionPvalue)
                 && Double.isFinite(gene.compositionFdr)) {
             row.put("number_sites", Integer.toString(gene.nSites));
             row.put("effect_size", fmt(gene.apd));
