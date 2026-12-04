@@ -94,6 +94,68 @@ public final class DirectApaPipeline {
             double ipaThreshold,
             double tutrThreshold
     ) throws Exception {
+        run(
+                sampleSheet,
+                gtf,
+                outDir,
+                control,
+                caseCondition,
+                minMapq,
+                keepDuplicates,
+                strandMode,
+                clusterDistance,
+                annotationSlop,
+                minTotal,
+                minDeltaPau,
+                fdr,
+                wpiThreshold,
+                inputFormat,
+                clusterRepresentative,
+                minGeneReads,
+                minSiteReads,
+                minPau,
+                internalExonThreshold,
+                aleThreshold,
+                ipaThreshold,
+                tutrThreshold,
+                "ks"
+        );
+    }
+
+    public static void run(
+            String sampleSheet,
+            String gtf,
+            String outDir,
+            String control,
+            String caseCondition,
+            int minMapq,
+            boolean keepDuplicates,
+            String strandMode,
+            int clusterDistance,
+            int annotationSlop,
+            int minTotal,
+            double minDeltaPau,
+            double fdr,
+            double wpiThreshold,
+            String inputFormat,
+            String clusterRepresentative,
+            int minGeneReads,
+            int minSiteReads,
+            double minPau,
+            double internalExonThreshold,
+            double aleThreshold,
+            double ipaThreshold,
+            double tutrThreshold,
+            String geneTest
+    ) throws Exception {
+        boolean threePrimeSeq = inputFormat != null
+                && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
+        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest)) {
+            throw new IllegalArgumentException("--gene-test must be ks or common-dm");
+        }
+        if (threePrimeSeq && !"ks".equals(geneTest)) {
+            throw new IllegalArgumentException("--gene-test common-dm is for run-direct/run-isoquant only");
+        }
         File outputDirectory = ensureOutputDirectory(outDir);
         File detailsDirectory =
                 CanonicalOutputWriter.prepareDetailsDirectory(
@@ -195,6 +257,25 @@ public final class DirectApaPipeline {
         );
 
         
+        // COMMON_DM_LONG_READ: independent gene-level inference.
+        if (!threePrimeSeq && "common-dm".equals(geneTest)) {
+            ThreeSeqGeneDifferential.Batch dm = ThreeSeqGeneDifferential.test(
+                    samples, retainedSites, control, caseCondition, true);
+            ThreeSeqGeneDifferential.write(new File(detailsDirectory, "gene_dm.tsv"), dm);
+            for (DifferentialApa.GeneResult gene : differential.genes) {
+                ThreeSeqGeneDifferential.GeneResult result = dm.get(gene.geneId);
+                if (result != null && "ok".equals(result.status)
+                        && Double.isFinite(result.pvalue) && Double.isFinite(result.fdr)) {
+                    gene.compositionPvalue = result.pvalue;
+                    gene.compositionFdr = result.fdr;
+                    gene.compositionMethod = "common-precision-DM-LRT-experimental";
+                }
+            }
+            // Preserve gene.apaChange and changedMechanisms as legacy mechanism calls.
+            // Gene-level candidates are defined independently by canonical FDR and APD.
+            System.err.println("[APAURA] experimental common DM precision=" + dm.commonPrecision);
+        }
+
         // APAURA_RUN_3SEQ_DM_GATE
         if (inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")) {
@@ -279,7 +360,8 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
                 tutrThreshold,
                 retainedSites,
                 differential,
-                architecture
+                architecture,
+                geneTest
         );
     }
 

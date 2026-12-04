@@ -55,6 +55,20 @@ class ModeratedDirichletMultinomialTest {
         assertTrue(Double.isFinite(shifted.pvalue));
         assertTrue(shifted.pvalue < stable.pvalue);
         assertTrue(shifted.pvalue < 0.05);
+
+        ModeratedDirichletMultinomial.BatchResult common =
+                ModeratedDirichletMultinomial.testCommonPrecision(events);
+        assertTrue(Double.isFinite(common.commonPrecision));
+        assertTrue(common.get("stable").converged);
+        assertTrue(common.get("shifted").converged);
+        assertTrue(common.get("stable").precision == common.commonPrecision);
+        assertTrue(common.get("shifted").precision == common.commonPrecision);
+        assertTrue(common.get("shifted").pvalue < common.get("stable").pvalue);
+        for (ModeratedDirichletMultinomial.Event event : events) {
+            DirichletMultinomial.TestResult expected = DirichletMultinomial.testTwoGroup(
+                    event.counts, event.groups, common.commonPrecision);
+            assertTrue(Math.abs(expected.pvalue - common.get(event.id).pvalue) < 1e-12);
+        }
     }
 
     @Test

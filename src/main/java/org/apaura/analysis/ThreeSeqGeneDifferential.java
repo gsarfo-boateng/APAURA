@@ -62,6 +62,16 @@ public final class ThreeSeqGeneDifferential {
             String control,
             String caseCondition
     ) {
+        return test(samples, sites, control, caseCondition, false);
+    }
+
+    public static Batch test(
+            List<Sample> samples,
+            List<SiteCluster> sites,
+            String control,
+            String caseCondition,
+            boolean commonOnly
+    ) {
         Batch output = new Batch();
 
         Map<String, List<SiteCluster>> byGene =
@@ -155,7 +165,8 @@ public final class ThreeSeqGeneDifferential {
         }
 
         ModeratedDirichletMultinomial.BatchResult batch =
-                ModeratedDirichletMultinomial.test(events);
+                commonOnly ? ModeratedDirichletMultinomial.testCommonPrecision(events)
+                        : ModeratedDirichletMultinomial.test(events);
 
         output.commonPrecision = batch.commonPrecision;
 

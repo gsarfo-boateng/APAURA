@@ -123,6 +123,15 @@ public final class ModeratedDirichletMultinomial {
     }
 
     public static BatchResult test(List<Event> events) {
+        return test(events, false);
+    }
+
+    /** Experimental common-precision LRT, preserving moderated-fit eligibility. */
+    public static BatchResult testCommonPrecision(List<Event> events) {
+        return test(events, true);
+    }
+
+    private static BatchResult test(List<Event> events, boolean commonOnly) {
         if (events == null || events.isEmpty()) {
             return new BatchResult(Double.NaN, new ArrayList<Result>());
         }
@@ -139,6 +148,9 @@ public final class ModeratedDirichletMultinomial {
 
         double commonPrecision = estimateCommonPrecision(usable);
         if (!(commonPrecision > 0.0) || !Double.isFinite(commonPrecision)) {
+            if (commonOnly) {
+                return new BatchResult(Double.NaN, new ArrayList<Result>());
+            }
             commonPrecision = 100.0;
         }
 
@@ -180,6 +192,16 @@ public final class ModeratedDirichletMultinomial {
              */
             boolean valid = Double.isFinite(test.pvalue)
                     && Double.isFinite(test.likelihoodRatio);
+
+            // Match the simulation's eligibility: no rescue of invalid fits.
+            if (commonOnly && valid) {
+                precision = commonPrecision;
+                test = DirichletMultinomial.testTwoGroup(
+                        event.counts, event.groups, precision);
+                valid = test.converged && Double.isFinite(test.pvalue)
+                        && Double.isFinite(test.likelihoodRatio)
+                        && test.pvalue >= 0.0 && test.pvalue <= 1.0;
+            }
 
             results.add(new Result(
                     event.id,

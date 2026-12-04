@@ -55,6 +55,56 @@ public final class LongReadCanonicalAdapter {
             DifferentialApa.Results differential,
             Map<String, ArchitectureAnalysis.Metrics> architecture
     ) throws IOException {
+        write(
+                outputDirectory,
+                sampleSheet,
+                gtf,
+                inputFormat,
+                control,
+                caseCondition,
+                clusterDistance,
+                clusterRepresentative,
+                minGeneReads,
+                minSiteReads,
+                minPau,
+                minDeltaPau,
+                fdr,
+                wpiThreshold,
+                internalExonThreshold,
+                aleThreshold,
+                ipaThreshold,
+                tutrThreshold,
+                retainedSites,
+                differential,
+                architecture,
+                "ks"
+        );
+    }
+
+    public static void write(
+            File outputDirectory,
+            String sampleSheet,
+            String gtf,
+            String inputFormat,
+            String control,
+            String caseCondition,
+            int clusterDistance,
+            String clusterRepresentative,
+            int minGeneReads,
+            int minSiteReads,
+            double minPau,
+            double minDeltaPau,
+            double fdr,
+            double wpiThreshold,
+            double internalExonThreshold,
+            double aleThreshold,
+            double ipaThreshold,
+            double tutrThreshold,
+            List<SiteCluster> retainedSites,
+            DifferentialApa.Results differential,
+            Map<String, ArchitectureAnalysis.Metrics> architecture,
+            String geneTest
+    ) throws IOException {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
 
@@ -90,7 +140,8 @@ public final class LongReadCanonicalAdapter {
                     geneSites,
                     geneTests,
                     metrics,
-                    threePrimeSeq
+                    threePrimeSeq,
+                    geneTest
             ));
 
             for (String mechanism : EVENT_MECHANISMS) {
@@ -287,6 +338,22 @@ public final class LongReadCanonicalAdapter {
             );
         }
 
+        if (!threePrimeSeq) {
+            info.put("gene_test", geneTest);
+            info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau; independent of changed_mechanisms");
+            info.put("changed_mechanisms_semantics", "legacy site-derived mechanism calls; not independent mechanism-level omnibus tests");
+            if ("common-dm".equals(geneTest)) {
+                info.put("apa_summary_statistics_version", "3-experimental");
+                info.put("apa_summary_pvalue", "common-precision Dirichlet-multinomial asymptotic LRT");
+                info.put("apa_summary_fdr", "BH across valid common-precision gene tests");
+                info.put("gene_statistical_method", "common precision estimated from gene PAS count matrices; moderated-fit eligibility retained");
+                info.put("gene_replicate_aware", "true");
+                info.put("gene_test_eligibility", "at least two PAS, two nonzero samples per condition, valid moderated and common fits");
+                info.put("gene_statistical_scope", "experimental; heterogeneous-precision calibration pending");
+                info.put("gene_test_diagnostics", "details/gene_dm.tsv; no KS fallback");
+            }
+        }
+
         CanonicalOutputWriter.writeRunInfo(
                 new File(outputDirectory, "run_info.txt"),
                 info
@@ -298,7 +365,8 @@ public final class LongReadCanonicalAdapter {
             List<SiteCluster> sites,
             List<DifferentialApa.SiteResult> tests,
             ArchitectureAnalysis.Metrics metrics,
-            boolean threePrimeSeq
+            boolean threePrimeSeq,
+            String geneTest
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
@@ -321,7 +389,15 @@ public final class LongReadCanonicalAdapter {
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
-        if (!threePrimeSeq) {
+        if (!threePrimeSeq && "common-dm".equals(geneTest)) {
+            boolean tested = gene.nSites >= 2
+                    && Double.isFinite(gene.compositionPvalue)
+                    && Double.isFinite(gene.compositionFdr);
+            row.put("number_sites", Integer.toString(gene.nSites));
+            row.put("effect_size", fmt(gene.apd));
+            row.put("pvalue", tested ? fmt(gene.compositionPvalue) : "NA");
+            row.put("fdr", tested ? fmt(gene.compositionFdr) : "NA");
+        } else if (!threePrimeSeq) {
             boolean tested = gene.nSites >= 2
                     && gene.ksMaxDiffAt0 >= 0
                     && Double.isFinite(gene.ksPvalue)

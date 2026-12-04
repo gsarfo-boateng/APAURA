@@ -277,7 +277,8 @@ public final class APAURA {
                 ),
                 args.getDouble("min-ale-switch", 0.10),
                 args.getDouble("min-ipa-delta", 0.10),
-                args.getDouble("min-tutr-shift", 0.10)
+                args.getDouble("min-tutr-shift", 0.10),
+                args.get("gene-test", "ks")
         );
     }
 
@@ -727,6 +728,8 @@ public final class APAURA {
                 "  --min-delta-pau FLOAT     PAS/branch usage effect threshold [0.10]",
                 "  --min-ale-switch FLOAT    minimum ALE branch-distribution switch [0.10]",
                 "  --fdr FLOAT               FDR threshold [0.05]",
+                "  --gene-test ks|common-dm   gene test [ks; pooled exploratory]",
+                "                             common-dm: experimental replicate-aware LRT",
                 "  --wpi-threshold FLOAT     shortening/lengthening threshold [0.10]",
                 "  --min-internal-exon-delta FLOAT [0.10]",
                 "  --min-ipa-delta FLOAT     IPA gain/loss threshold [0.10]",
