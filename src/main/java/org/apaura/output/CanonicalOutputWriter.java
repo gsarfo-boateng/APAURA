@@ -101,6 +101,7 @@ public final class CanonicalOutputWriter {
                     "output_schema_version=" + SCHEMA_VERSION
             );
 
+            writer.println("statistical_reporting_revision=2");
             for (Map.Entry<String, String> entry : values.entrySet()) {
                 if ("output_schema_version".equals(entry.getKey())) {
                     continue;

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Statistical reporting update (version retained at 0.10.1)
+
+- Expose long-read gene-level statistics independently of mechanism calls.
+- Add experimental common-precision DM for direct RNA and IsoQuant.
+- Clarify 3'-seq missingness, short-read omnibus and single-cell test selection.
+- Preserve canonical headers; record statistical_reporting_revision=2.
+- See docs/statistical-reporting.md for limitations.
+
+
 ### Added: protocol-aware 3′-end sequencing
 
 - Added `run-3seq` for aligned 3′-end sequencing datasets with protocol-aware endpoint geometry.

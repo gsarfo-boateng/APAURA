@@ -29,3 +29,8 @@ Synthetic tests verify expected implementation behavior against constructed trut
 ## Citation
 
 > Boateng-Sarfo G. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 0.10.1, 2026.
+
+
+## Statistical reporting update
+
+See [statistical reporting and limitations](docs/statistical-reporting.md). Software version remains 0.10.1.

@@ -5,6 +5,9 @@ import org.apaura.analysis.ShortReadAle;
 import org.apaura.analysis.ShortReadDifferential;
 import org.apaura.analysis.ShortReadIntegratedApa;
 import org.apaura.analysis.ShortReadIpa;
+import org.apaura.stats.MultipleTesting;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,7 +21,7 @@ import java.util.Set;
 /**
  * Presentation-only adapter for conventional short-read APAURA output.
  *
- * This class does not perform statistical testing or alter APA classification.
+ * This class aggregates existing event p-values into a conservative gene-level omnibus and does not alter native mechanism classification.
  * It maps already-computed short-read results into the canonical APAURA
  * one-row-per-gene apa.tsv schema.
  */
@@ -72,6 +75,32 @@ public final class ShortReadCanonicalAdapter {
             values.add(site);
         }
 
+        Map<String, GeneEvidence> evidenceByGene = new LinkedHashMap<String, GeneEvidence>();
+        for (ShortReadDifferential.GroupResult g : tutrGroups) {
+            if (g == null || g.group == null) continue;
+            collect(evidenceByGene, g.group.geneId, "TUTR:" + g.group.id,
+                    g.eventMethod, g.eventPvalue, g.apd);
+        }
+        for (ShortReadAle.GeneResult g : aleGenes) {
+            if (g == null || g.group == null) continue;
+            collect(evidenceByGene, g.group.geneId, "ALE:" + g.group.geneId,
+                    g.eventMethod, g.eventPvalue, g.switchIndex);
+        }
+        for (ShortReadIpa.SiteResult g : ipaSites) {
+            if (g == null || g.group == null) continue;
+            collect(evidenceByGene, g.group.geneId, "IPA:" + g.group.id,
+                    g.method, g.p, Math.abs(g.delta));
+        }
+
+        double[] geneP = new double[results.size()];
+        for (int i=0; i<results.size(); i++) {
+            GeneEvidence e = evidenceByGene.get(results.get(i).architecture.geneId);
+            geneP[i] = e != null && e.tested > 0 ? e.pvalue() : 1.0;
+        }
+        double[] geneQ = geneP.length == 0 ? new double[0] : MultipleTesting.bh(geneP);
+        List<String> diagnostics = new ArrayList<String>();
+        diagnostics.add("gene_id\tplanned_events\ttested_events\trepresentative_event\tmin_event_pvalue\tpvalue\tfdr");
+        int geneIndex = 0;
         List<Map<String, String>> rows =
                 new ArrayList<Map<String, String>>();
 
@@ -98,38 +127,19 @@ public final class ShortReadCanonicalAdapter {
             row.put("changed_mechanisms", result.changedMechanisms);
             row.put("primary_mechanism", primary);
 
-            if ("none".equals(primary)) {
-                row.put("number_sites", "NA");
-                row.put("effect_size", "NA");
-                row.put("pvalue", "NA");
-                row.put("fdr", "NA");
-            } else {
-                row.put(
-                        "number_sites",
-                        numberSites(
-                                result,
-                                primary,
-                                tutrById,
-                                aleByGene,
-                                ipaByGene
-                        )
-                );
-
-                row.put(
-                        "effect_size",
-                        fmt(mechanismEffect(result, primary))
-                );
-
-                row.put(
-                        "pvalue",
-                        fmt(mechanismPvalue(result, primary))
-                );
-
-                row.put(
-                        "fdr",
-                        fmt(mechanismFdr(result, primary))
-                );
-            }
+            GeneEvidence e = evidenceByGene.get(a.geneId);
+            boolean tested = e != null && e.tested > 0;
+            row.put("number_sites", Integer.toString(a.annotatedPas));
+            row.put("effect_size", tested ? fmt(e.effect) : "NA");
+            row.put("pvalue", tested ? fmt(geneP[geneIndex]) : "NA");
+            row.put("fdr", tested ? fmt(geneQ[geneIndex]) : "NA");
+            diagnostics.add(a.geneId + "\t" + (e == null ? 0 : e.planned)
+                    + "\t" + (e == null ? 0 : e.tested)
+                    + "\t" + (tested ? e.event : "NA")
+                    + "\t" + (tested ? fmt(e.minP) : "NA")
+                    + "\t" + (tested ? fmt(geneP[geneIndex]) : "NA")
+                    + "\t" + (tested ? fmt(geneQ[geneIndex]) : "NA"));
+            geneIndex++;
 
             row.put("status", result.status);
 
@@ -137,6 +147,32 @@ public final class ShortReadCanonicalAdapter {
         }
 
         CanonicalOutputWriter.writeApa(file, rows);
+        File details = CanonicalOutputWriter.prepareDetailsDirectory(file.getParentFile());
+        Files.write(new File(details, "gene_statistics.tsv").toPath(),
+                diagnostics, StandardCharsets.UTF_8);
+    }
+
+    private static final class GeneEvidence {
+        int planned;
+        int tested;
+        double minP = Double.POSITIVE_INFINITY;
+        double effect = Double.NaN;
+        String event = "NA";
+        double pvalue() { return Math.min(1.0, planned * minP); }
+    }
+
+    private static void collect(Map<String, GeneEvidence> all, String geneId,
+            String eventId, String method, double p, double effect) {
+        GeneEvidence e = all.computeIfAbsent(geneId, key -> new GeneEvidence());
+        e.planned++;
+        if (!"moderated-DM-LRT".equals(method) || !Double.isFinite(p)
+                || p < 0.0 || p > 1.0) return;
+        e.tested++;
+        if (p < e.minP || (p == e.minP && eventId.compareTo(e.event) < 0)) {
+            e.minP = p;
+            e.effect = effect;
+            e.event = eventId;
+        }
     }
 
     private static String primaryMechanism(

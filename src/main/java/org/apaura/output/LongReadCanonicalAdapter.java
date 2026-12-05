@@ -354,6 +354,16 @@ public final class LongReadCanonicalAdapter {
             }
         }
 
+        if (threePrimeSeq) {
+            info.put("apa_summary_number_sites", "all retained gene PAS");
+            info.put("apa_summary_effect_size", "gene-level APD total variation distance");
+            info.put("gene_test", "moderated-dm");
+            info.put("gene_statistical_scope", "replicate-aware asymptotic LRT; small-cohort calibration limitations apply");
+            info.put("missing_statistics", "NA when gene DM unavailable; no site or KS fallback");
+            info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau; independent of changed_mechanisms");
+            info.put("changed_mechanisms_semantics", "legacy site-derived calls gated by gene DM; not independent event-level omnibus tests");
+        }
+
         CanonicalOutputWriter.writeRunInfo(
                 new File(outputDirectory, "run_info.txt"),
                 info
@@ -408,47 +418,17 @@ public final class LongReadCanonicalAdapter {
             row.put("pvalue", tested ? fmt(gene.ksPvalue) : "NA");
             row.put("fdr", tested ? fmt(gene.ksFdr) : "NA");
 
-        // Preserve existing protocol-aware 3'-seq reporting.
-        } else if (Double.isFinite(gene.compositionPvalue)
-                && Double.isFinite(gene.compositionFdr)) {
+        // Protocol-aware 3'-seq: retain effects even when DM cannot be fitted.
+        } else {
+            boolean tested = gene.nSites >= 2
+                    && Double.isFinite(gene.compositionPvalue)
+                    && Double.isFinite(gene.compositionFdr);
             row.put("number_sites", Integer.toString(gene.nSites));
             row.put("effect_size", fmt(gene.apd));
-            row.put("pvalue", fmt(gene.compositionPvalue));
-            row.put("fdr", fmt(gene.compositionFdr));
-        } else if ("none".equals(primary)) {
-            row.put("number_sites", "NA");
-            row.put("effect_size", "NA");
-            row.put("pvalue", "NA");
-            row.put("fdr", "NA");
-        } else {
-            List<SiteCluster> primarySites =
-                    mechanismSites(sites, primary);
-            double primaryP =
-                    minSiteStatistic(tests, primary, false);
-            double primaryFdr =
-                    minSiteStatistic(tests, primary, true);
-            double classifiedFdr =
-                    mechanismFdr(gene, primary);
-
-            requireSameFiniteFdr(
-                    gene.geneId,
-                    primary,
-                    classifiedFdr,
-                    primaryFdr
-            );
-
-            row.put(
-                    "number_sites",
-                    Integer.toString(primarySites.size())
-            );
-            row.put(
-                    "effect_size",
-                    fmt(mechanismEffect(gene, metrics, primary))
-            );
-            row.put("pvalue", fmt(primaryP));
-            row.put("fdr", fmt(primaryFdr));
+            row.put("pvalue", tested ? fmt(gene.compositionPvalue) : "NA");
+            row.put("fdr", tested ? fmt(gene.compositionFdr) : "NA");
         }
-return row;
+        return row;
     }
 
     private static Map<String, String> eventRow(

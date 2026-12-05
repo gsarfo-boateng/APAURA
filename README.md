@@ -1292,3 +1292,10 @@ Current development and future distributions from this branch are licensed under
 
 Copyright © 2026 George Boateng-Sarfo
 
+
+
+## Statistical reporting update
+
+APAURA remains v0.10.1. The three canonical TSV headers are unchanged.
+See [statistical reporting and limitations](docs/statistical-reporting.md) and
+[experimental common DM](docs/experimental-common-dm.md).

@@ -3,6 +3,8 @@ package org.apaura.analysis;
 import org.apaura.annotation.TranscriptAnnotation;
 import org.apaura.io.SampleSheet;
 import org.apaura.output.ShortReadCanonicalAdapter;
+import org.apaura.output.CanonicalOutputWriter;
+import org.apaura.util.Citation;
 import org.apaura.model.CoverageSegment;
 import org.apaura.model.Sample;
 import org.apaura.model.ShortReadGroup;
@@ -376,6 +378,27 @@ public final class ShortReadPipeline {
                     integrated
             );
         }
+
+        Map<String, String> summaryInfo = new LinkedHashMap<String, String>();
+        summaryInfo.put("apaura_version", Citation.VERSION);
+        summaryInfo.put("mode", "short-read");
+        summaryInfo.put("sample_sheet", sampleSheet);
+        summaryInfo.put("annotation", gtf);
+        summaryInfo.put("control", control);
+        summaryInfo.put("case", caseCondition);
+        summaryInfo.put("library", library);
+        summaryInfo.put("fdr_threshold", Double.toString(fdr));
+        summaryInfo.put("min_delta_pau", Double.toString(minDeltaPau));
+        summaryInfo.put("gene_test", "Bonferroni minimum replicated native event p-value; BH over emitted genes");
+        summaryInfo.put("gene_test_eligibility", "finite moderated-DM-LRT native event p-values only; all planned events in within-gene factor; unavailable genes contribute p=1 to BH and export NA");
+        summaryInfo.put("gene_statistical_scope", "omnibus any native APA event; depends on component test calibration; not a whole-gene PAS composition test");
+        summaryInfo.put("apa_summary_number_sites", "annotation catalog PAS count");
+        summaryInfo.put("apa_summary_effect_size", "effect of lowest raw-p eligible event; not overall gene APD; event identity in details/gene_statistics.tsv");
+        summaryInfo.put("changed_mechanisms_semantics", "legacy native mechanism calls; independent of omnibus gene summary");
+        summaryInfo.put("event_statistical_scope", "native event inference; family-specific corrections");
+        summaryInfo.put("site_statistical_scope", "native site or feature tests where available");
+        summaryInfo.put("missing_statistics", "NA if no eligible replicate-aware gene evidence");
+        CanonicalOutputWriter.writeRunInfo(new File(outputDirectory, "run_info.txt"), summaryInfo);
 
         cleanupLegacyRootDetailOutputs(outputDirectory);
         cleanupUnrequestedDetails(detailsDirectory, writeDiagnostics, writePerSample);

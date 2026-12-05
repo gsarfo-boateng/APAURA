@@ -1,7 +1,6 @@
 # Experimental common-precision gene inference (long reads)
 
-`run-direct` and `run-isoquant` accept `--gene-test common-dm`. The default
-`--gene-test ks` retains exploratory pooled ECDF evidence from Step 1.
+`run-direct` and `run-isoquant` accept `--gene-test common-dm`. The CLI default is `--gene-test ks`. `--gene-test ks` retains exploratory pooled ECDF evidence.
 The three canonical TSV headers are unchanged (15/14/14 columns).
 
 For common-dm, `apa.tsv` contains overall APD, number of retained PAS,

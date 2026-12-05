@@ -174,15 +174,22 @@ final class ScCanonicalOutputAdapter {
             // A one-to-one ALE PAS/family mapping makes PAS redistribution
             // equivalent to terminal-family redistribution. Otherwise the
             // full gene distribution is not a mechanism-specific test.
-            Evidence evidence = tutr ? selectEvidence(genes, row)
+            // Two competing PAS in one terminal exon: WPI is equivalent to
+            // the one-dimensional usage contrast. Multi-PAS TUTR requires a
+            // distribution test, which also detects WPI-cancelling changes.
+            boolean twoSiteTutr = tutr && "2".equals(genes.get(row, "n_sites"));
+            Evidence evidence = twoSiteTutr ? selectEvidence(genes, row)
                     : distributionEvidence(genes, row);
-            boolean changed = evidence.valid && evidence.q <= fdrThreshold
-                    && (tutr ? "yes".equals(genes.get(row, "apa_change"))
-                    : parse(genes.get(row, "apd")) >= minTvd);
+            Evidence eventEvidence = evidence;
+            boolean observed = parse(genes.get(row, "apd")) >= minTvd;
+            boolean mechanismChanged = !"none".equals(mechanism)
+                    && eventEvidence.valid && eventEvidence.q <= fdrThreshold && observed;
             String direction = !evidence.valid ? "not_tested"
-                    : !changed ? "stable"
+                    : !observed ? "stable"
                     : tutr ? genes.get(row, "apa_direction") : "redistribution";
-            boolean mechanismChanged = changed && !"none".equals(mechanism);
+            String eventDirection = !eventEvidence.valid ? "not_tested"
+                    : !observed ? "stable"
+                    : tutr ? genes.get(row, "apa_direction") : "redistribution";
             String primary = mechanismChanged ? mechanism : "none";
 
             apaRows.add(new String[]{
@@ -218,10 +225,10 @@ final class ScCanonicalOutputAdapter {
                         eventId(group, geneId, mechanism),
                         mechanism,
                         genes.get(row, "n_sites"),
-                        direction,
+                        eventDirection,
                         genes.get(row, "apd"),
-                        evidence.pvalue,
-                        evidence.fdr,
+                        eventEvidence.pvalue,
+                        eventEvidence.fdr,
                 });
             }
         }
@@ -342,16 +349,17 @@ final class ScCanonicalOutputAdapter {
         );
         info.put(
                 "canonical_pvalue_fdr",
-                "TUTR retains legacy lower-q selection among replicated primary and formal distribution tests; "
-                        + "all other architectures use only replicated SAMPLE_LABEL_PERMUTATION_JS; "
-                        + "otherwise NA; separate original tests retained; no patient blocking"
+                "two-PAS resolved TUTR: replicated WELCH_T_SAMPLE_UTR_INDEX; "
+                        + "multi-PAS TUTR and other gene architectures: replicated SAMPLE_LABEL_PERMUTATION_JS; "
+                        + "TUTR and one-to-one ALE events use the corresponding gene test; otherwise NA; "
+                        + "no minimum-q selection, no pooled fallback, no patient blocking"
         );
         info.put(
                 "classification",
-                "formal support required; TUTR retains harmonizer direction; "
-                        + "non-TUTR reports redistribution only with formal distribution support and APD threshold; "
-                        + "stable means no supported call; not_tested means no eligible evidence; "
-                        + "observed directions remain in apaura_usage.tsv"
+                "gene direction describes observed effects when the selected test is available; "
+                        + "TUTR event direction describes observed effects under the corresponding selected test; "
+                        + "changed_mechanisms requires eligible event FDR and APD thresholds; "
+                        + "not_tested means no eligible test; original native results remain in apaura_usage.tsv"
         );
         info.put(
                 "site_statistics",
@@ -473,30 +481,10 @@ final class ScCanonicalOutputAdapter {
             return Evidence.na();
         }
 
-        Evidence primary = Evidence.of(
-                table.get(row, "primary_pvalue"),
-                table.get(row, "primary_qvalue")
-        );
-
-        Evidence distribution = Evidence.na();
-        if ("SAMPLE_LABEL_PERMUTATION_JS".equals(
-                table.get(row, "distribution_test"))) {
-            distribution = Evidence.of(
-                    table.get(row, "distribution_pvalue"),
-                    table.get(row, "distribution_qvalue")
-            );
+        if (!"WELCH_T_SAMPLE_UTR_INDEX".equals(table.get(row, "primary_test"))) {
+            return Evidence.na();
         }
-
-        if (!primary.valid) {
-            return distribution;
-        }
-        if (!distribution.valid) {
-            return primary;
-        }
-
-        return distribution.q < primary.q
-                ? distribution
-                : primary;
+        return Evidence.of(table.get(row, "primary_pvalue"), table.get(row, "primary_qvalue"));
     }
 
     private static Map<String, Span> spans(Table sites) {
