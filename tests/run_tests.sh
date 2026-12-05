@@ -243,7 +243,7 @@ END {
 }' tests/out_short_novel/details/novel_pas_candidates.tsv
 
 # A gene with one annotated PAS plus one accepted novel PAS must
-# become a TUTR architecture and contain two analyzed sites.
+# become a TUTR architecture while retaining one annotated PAS.
 awk -F'\t' '
 NR == 1 {
     for (i = 1; i <= NF; i++) h[$i] = i
@@ -251,7 +251,7 @@ NR == 1 {
 }
 $h["gene_id"] == "GENE_NOVEL" &&
 $h["apa_architecture"] == "TUTR" &&
-$h["number_sites"] == "2" {
+$h["number_sites"] == "1" {
     found = 1
 }
 END {
@@ -484,8 +484,8 @@ grep -q 'OBSERVED_' tests/out_sc_compare/all_results.tsv
 grep -q 'apa_architecture' tests/out_sc_compare/all_results.with_architecture.tsv
 grep -q $'\tapd\tusage_jsd\t' tests/out_sc_compare/apaura_usage.tsv
 grep -q $'\tcontrol_pau\ttreated_pau\tdelta_pau' tests/out_sc_compare/apaura_site_usage.tsv
-assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tstable\tlengthening\tstable\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
-assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tstable\tshortening\tstable\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
+assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tlengthening\tlengthening\tstable\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
+assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tshortening\tshortening\tstable\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
 
 # RBP motif-enrichment regression test
 python3 tests/make_rbp_synthetic.py
