@@ -1,0 +1,48 @@
+suppressPackageStartupMessages({library(APALORD); library(data.table)})
+out <- Sys.getenv("OUT")
+stopifnot(nzchar(out))
+dest <- file.path(out,"APALORD")
+setwd(dest)
+cores <- 6L
+samples <- c("WT_1","WT_2","KO_1","KO_2")
+# Select the single directory containing both expected native IsoQuant files.
+paths <- vapply(samples,function(s) {
+  d <- file.path(out,"IsoQuant",s)
+  f <- list.files(d,pattern="^OUT\\.corrected_reads\\.bed(\\.gz)?$",recursive=TRUE,full.names=TRUE)
+  stopifnot(length(f)==1L)
+  a <- list.files(dirname(f),pattern="^OUT\\.read_assignments\\.tsv(\\.gz)?$",full.names=TRUE)
+  stopifnot(length(a)==1L)
+  dirname(f)
+},character(1))
+# Use the documented loader and preserve its native assigned-read selection.
+reads <- load_samples(paths[1:2],paths[3:4],group1="WT",group2="KO")
+stopifnot(all(c("gene_id","sample","treatment","chromStart","chromEnd","strand") %in% names(reads)))
+reads[,sample:=factor(samples[match(as.character(sample),paths)],levels=samples)]
+stopifnot(!anyNA(reads$sample),all(as.character(reads$treatment)==sub("_[12]$","",as.character(reads$sample))))
+setorder(reads,sample)
+fwrite(reads[,.(n_reads=.N),by=.(sample,treatment)],"input_read_counts.tsv",sep="\t")
+ref <- load_gtf(Sys.getenv("GTF"),cores=cores)
+writeLines(capture.output(sessionInfo()),"sessionInfo.txt")
+# Copy inputs: APA_profile renames sample by reference.
+pas <- PAS_calling(ref,copy(reads),cores=cores,direct_RNA=TRUE)
+fwrite(pas,"PAS.bed",sep="\t",col.names=FALSE)
+fwrite(pas,"PAS.tsv",sep="\t")
+pau <- PAU_by_sample(ref,copy(reads),cores=cores,direct_RNA=TRUE)
+fwrite(pau,"PAU_by_sample.tsv",sep="\t")
+saveRDS(pau,"PAU_by_sample.rds")
+# Verify count-column order agrees with the package's sample metadata order.
+count_cols <- grep(" reads$",names(pau),value=TRUE)
+count_cols <- count_cols[!grepl("host gene",count_cols)]
+stopifnot(identical(sub(" reads$","",count_cols),as.character(unique(reads$sample))))
+pdf("PAU_DEXSeq_MA.pdf",7,6)
+site_test <- PAU_test(copy(pau),copy(reads),P_cutoff=0.05)
+dev.off()
+fwrite(site_test,"PAU_test.tsv",sep="\t")
+apa <- APA_profile(ref,copy(reads),control="WT",experimental="KO",cores=cores,direct_RNA=TRUE)
+fwrite(apa,"APA_profile.tsv",sep="\t")
+pdf("APA_native_volcano.pdf",7,6)
+apa_table <- APA_plot(copy(apa),P_cutoff=0.05,delta=0.10)
+dev.off()
+fwrite(apa_table,"APA_gene_table.tsv",sep="\t")
+stopifnot(all(c("gene_id","pvalue","P_adj","APA_change","number_of_PAS","APA_trend") %in% names(apa_table)))
+cat("APALORD completed\n")

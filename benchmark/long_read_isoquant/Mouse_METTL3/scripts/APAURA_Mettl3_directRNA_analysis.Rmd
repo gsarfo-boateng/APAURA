@@ -1,0 +1,1405 @@
+---
+title: "APAURA Direct-RNA APA Analysis: Mettl3WT vs Mettl3KO"
+author: "George Boateng-Sarfo"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, message = FALSE, warning = FALSE,
+  fig.width = 8, fig.height = 6, dpi = 300)
+
+library(tidyverse)
+library(ggrepel)
+library(ggpubr)
+library(scales)
+
+# ============================================================
+# USER SETTINGS
+# ============================================================
+
+PROJECT <- "/PATH_TO_MOUNT/George/Dalmas/Isoquant_results"
+
+# Exploratory effect-size cutoffs
+DELTA_WPI_CUTOFF <- 0.10
+DELTA_PAU_CUTOFF <- 0.10
+
+TOP_N_LABELS <- 15
+TOP_N_GENES  <- 25
+
+SHOW_BAR_NUMBERS <- TRUE
+SHOW_LEGEND_N    <- TRUE
+SHOW_BRACKETS    <- TRUE
+
+# Boxplot bracket label: "p.format" or "p.signif"
+P_LABEL <- "p.format"
+
+# Colors
+APA_COLORS <- c(
+  "Lengthening" = "#D73027",
+  "Shortening"  = "#4575B4",
+  "Below cutoff" = "grey80"
+)
+
+PAU_COLORS <- c(
+  "Increased PAU" = "#E66101",
+  "Decreased PAU" = "#5E3C99",
+  "Below cutoff"  = "grey80"
+)
+
+TISSUE_COLORS <- c(
+  "CLL" = "#B2182B",
+  "NM"  = "#2166AC"
+)
+
+RECURRENCE_COLORS <- c(
+  "Shared lengthening" = "#D73027",
+  "Shared shortening"  = "#4575B4",
+  "Shared discordant"  = "#984EA3",
+  "CLL only"           = "#E6AB02",
+  "NM only"            = "#1B9E77",
+  "Below cutoff"       = "grey80"
+)
+
+theme_set(
+  theme_classic(base_size = 14) +
+    theme(
+      plot.title = element_text(face = "bold"),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black"),
+      strip.text = element_text(face = "bold"),
+      legend.title = element_text(face = "bold")
+    )
+)
+
+comparisons <- tribble(
+  ~tissue, ~dir,
+  "CLL", file.path(PROJECT, "APAURA_CLL_Mettl3WT_vs_Mettl3KO"),
+  "NM",  file.path(PROJECT, "APAURA_NM_Mettl3WT_vs_Mettl3KO")
+)
+
+OUT <- file.path(PROJECT, "APAURA_Mettl3_R_analysis")
+FIG <- file.path(OUT, "figures")
+TAB <- file.path(OUT, "tables")
+
+dir.create(FIG, recursive = TRUE, showWarnings = FALSE)
+dir.create(TAB, recursive = TRUE, showWarnings = FALSE)
+```
+
+
+```{r}
+clean_names <- function(x) {
+  x %>%
+    str_replace_all("[^A-Za-z0-9]+", "_") %>%
+    str_replace_all("^_+|_+$", "") %>%
+    str_to_lower()
+}
+
+read_tab <- function(path) {
+  x <- read_tsv(path, show_col_types = FALSE, progress = FALSE)
+  names(x) <- clean_names(names(x))
+  x
+}
+
+find_file <- function(dir, name) {
+  x <- list.files(dir, recursive = TRUE, full.names = TRUE)
+  x <- x[basename(x) == name]
+  if (length(x)) x[1] else NA_character_
+}
+
+pick <- function(df, ...) {
+  x <- clean_names(c(...))
+  hit <- x[x %in% names(df)]
+  if (length(hit)) hit[1] else NA_character_
+}
+
+getv <- function(df, col, default = NA) {
+  if (is.na(col)) rep(default, nrow(df)) else df[[col]]
+}
+
+num <- function(x) suppressWarnings(as.numeric(x))
+
+savep <- function(p, name, w = 8, h = 6) {
+  ggsave(file.path(FIG, paste0(name, ".pdf")), p, width = w, height = h)
+  ggsave(file.path(FIG, paste0(name, ".png")), p, width = w, height = h, dpi = 300)
+}
+
+legend_n <- function(df, variable) {
+  z <- df %>% count(.data[[variable]], name = "n")
+
+  setNames(
+    paste0(z[[variable]], " (n = ", comma(z$n), ")"),
+    z[[variable]]
+  )
+}
+```
+
+
+```{r}
+files <- comparisons %>%
+  mutate(
+    apa = map_chr(dir, ~find_file(.x, "apa.tsv")),
+    apa_sites = map_chr(dir, ~find_file(.x, "apa_sites.tsv")),
+    pau = map_chr(dir, ~find_file(.x, "pau.tsv")),
+    ipa = map_chr(dir, ~find_file(.x, "ipa.tsv")))
+
+files
+
+write_csv(files, file.path(TAB, "01_file_manifest.csv"))
+
+if (any(is.na(files$apa)))
+  stop("apa.tsv was not found for one or more comparisons.")
+```
+
+Read gene level APA results
+```{r}
+read_apa <- function(path, tissue) {
+
+  x <- read_tab(path)
+  gid <- pick(x, "gene_id", "geneid")
+  gnm <- pick(x, "gene_name", "gene_symbol", "genesymbol", "symbol")
+  evt <- pick(x, "apa_event", "event_type", "apa_type", "event_class", "apa_class")
+  cw <- pick(x, "control_wpi", "wpi_control", "control_apa_index")
+  kw <- pick(x, "case_wpi", "wpi_case", "case_apa_index")
+  dw <- pick(x, "delta_wpi", "deltawpi", "wpi_delta", "delta_apa", "apa_change", "effect")
+  ns <- pick(x, "n_sites", "num_sites",  "number_of_sites", "pas_count", "n_pas")
+
+  z <- tibble(
+    tissue = tissue,
+    gene_id = as.character(getv(x, gid, NA_character_)),
+    gene_name = as.character(getv(x, gnm, NA_character_)),
+    event_type = as.character(getv(x, evt, NA_character_)),
+    control_wpi = num(getv(x, cw, NA_real_)),
+    case_wpi = num(getv(x, kw, NA_real_)),
+    delta_wpi = num(getv(x, dw, NA_real_)),
+    n_pas = num(getv(x, ns, NA_real_)))
+
+  if (all(is.na(z$delta_wpi)) &&
+    any(!is.na(z$control_wpi)) &&
+    any(!is.na(z$case_wpi))) {
+    z$delta_wpi <- z$case_wpi - z$control_wpi
+  }
+
+  z %>%
+    mutate(
+      gene_id = na_if(gene_id, ""),
+      gene_name = na_if(gene_name, ""),
+      gene_key = coalesce(gene_id, gene_name),
+      gene_label = coalesce(gene_name, gene_id),
+      direction = case_when(delta_wpi > 0 ~ "Lengthening", delta_wpi < 0 ~ "Shortening",  TRUE ~ "No change"),
+      selected = !is.na(delta_wpi) & delta_wpi != 0 &
+        abs(delta_wpi) >= DELTA_WPI_CUTOFF,
+      APA_class = case_when(selected & delta_wpi > 0 ~ "Lengthening", selected & delta_wpi < 0 ~ "Shortening", TRUE ~ "Below cutoff"),
+      mean_wpi = rowMeans(cbind(control_wpi, case_wpi),  na.rm = TRUE))
+}
+
+apa_all <- map2_dfr(files$apa, files$tissue, read_apa)
+write_csv(apa_all, file.path(TAB, "02_all_gene_level_APA_results.csv"))
+
+apa_all
+```
+read PAS results
+
+```{r}
+read_sites <- function(path, tissue) {
+
+  if (is.na(path)) return(tibble())
+
+  x <- read_tab(path)
+
+  gid <- pick(x, "gene_id", "geneid")
+  gnm <- pick(x, "gene_name", "gene_symbol", "genesymbol", "symbol")
+
+  pos <- pick(
+    x,
+    "representative_pas_1based",
+    "pas_position_1based",
+    "position_1based",
+    "pas_position",
+    "position"
+  )
+
+  cp <- pick(x, "control_pau", "pau_control", "control_usage")
+  kp <- pick(x, "case_pau", "pau_case", "case_usage")
+
+  dp <- pick(
+    x,
+    "delta_pau", "deltapau", "pau_delta",
+    "delta_usage", "usage_change", "effect"
+  )
+
+  z <- tibble(
+    tissue = tissue,
+    gene_id = as.character(getv(x, gid, NA_character_)),
+    gene_name = as.character(getv(x, gnm, NA_character_)),
+    pas_position = num(getv(x, pos, NA_real_)),
+    control_pau = num(getv(x, cp, NA_real_)),
+    case_pau = num(getv(x, kp, NA_real_)),
+    delta_pau = num(getv(x, dp, NA_real_))
+  )
+
+  if (
+    all(is.na(z$delta_pau)) &&
+    any(!is.na(z$control_pau)) &&
+    any(!is.na(z$case_pau))
+  ) {
+    z$delta_pau <- z$case_pau - z$control_pau
+  }
+
+  z %>%
+    mutate(
+      gene_id = na_if(gene_id, ""),
+      gene_name = na_if(gene_name, ""),
+
+      gene_key = coalesce(gene_id, gene_name),
+      gene_label = coalesce(gene_name, gene_id),
+
+      selected =
+        !is.na(delta_pau) &
+        delta_pau != 0 &
+        abs(delta_pau) >= DELTA_PAU_CUTOFF,
+
+      PAU_class = case_when(
+        selected & delta_pau > 0 ~ "Increased PAU",
+        selected & delta_pau < 0 ~ "Decreased PAU",
+        TRUE ~ "Below cutoff"))
+}
+
+apa_sites_all <- map2_dfr(
+  files$apa_sites,
+  files$tissue,
+  read_sites
+)
+
+if (nrow(apa_sites_all)) {
+  write_csv(
+    apa_sites_all,
+    file.path(TAB, "03_all_PAS_level_APA_results.csv")
+  )
+}
+
+apa_sites_all
+```
+
+Gene level summary
+```{r}
+gene_summary <- apa_all %>%
+  group_by(tissue) %>%
+  summarise(genes_tested = n(),
+    APA_changes = sum(selected, na.rm = TRUE),
+    lengthening = sum(selected & direction == "Lengthening", na.rm = TRUE),
+    shortening = sum(selected & direction == "Shortening",  na.rm = TRUE),
+    no_change = sum(delta_wpi == 0, na.rm = TRUE),
+    median_delta_wpi = median(delta_wpi, na.rm = TRUE),
+    median_abs_delta_wpi = median(abs(delta_wpi), na.rm = TRUE),
+    max_lengthening = max(delta_wpi, na.rm = TRUE),
+    max_shortening = min(delta_wpi, na.rm = TRUE),
+    .groups = "drop")
+
+gene_summary
+
+write_csv(gene_summary, file.path(TAB, "04_gene_level_summary.csv"))
+```
+Explore different ΔWPI cutoffs
+```{r}
+cutoff_summary <- map_dfr(
+  c(0, 0.025, 0.05, 0.10, 0.15, 0.20, 0.30),
+  function(cutoff) {
+
+    apa_all %>%
+      group_by(tissue) %>%
+      summarise(cutoff = cutoff, lengthening = sum(delta_wpi > 0 & abs(delta_wpi) >= cutoff, na.rm = TRUE),
+        shortening = sum(delta_wpi < 0 & abs(delta_wpi) >= cutoff, na.rm = TRUE), .groups = "drop")
+  })
+
+cutoff_long <- cutoff_summary %>%
+  pivot_longer(c(lengthening, shortening), names_to = "direction", values_to = "n") %>%
+  mutate(direction = recode(direction, lengthening = "Lengthening", shortening = "Shortening"))
+
+p <- ggplot(cutoff_long, aes(cutoff, n, color = direction)) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 3) +
+  facet_wrap(~tissue) +
+  scale_color_manual(values = APA_COLORS) +
+  scale_x_continuous(breaks = unique(cutoff_long$cutoff)) +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Sensitivity to ΔWPI cutoff", x = expression("|"*Delta*"WPI| cutoff"),  y = "Number of genes", color = NULL)
+
+p
+savep(p, "01_deltaWPI_cutoff_sensitivity", 9, 6)
+
+write_csv(cutoff_summary, file.path(TAB, "05_deltaWPI_cutoff_sensitivity.csv"))
+```
+
+Lengthening vs shortening barplot
+```{r}
+direction_counts <- apa_all %>%
+  filter(selected) %>%
+  count(tissue, direction, name = "n") %>%
+  complete(tissue, direction = c("Lengthening", "Shortening"), fill = list(n = 0))
+
+direction_labels <- legend_n(direction_counts, "direction")
+
+p <- ggplot(direction_counts, aes(tissue, n, fill = direction)) +
+  geom_col(position = position_dodge(0.8), width = 0.7) +
+  scale_fill_manual(values = APA_COLORS, labels = if (SHOW_LEGEND_N) direction_labels else waiver()) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Mettl3-associated APA changes", subtitle = paste0("|ΔWPI| ≥ ", DELTA_WPI_CUTOFF), x = NULL,  y = "Number of genes", fill = "APA direction") + theme(legend.position = "right")
+
+if (SHOW_BAR_NUMBERS) {
+  p <- p +
+    geom_text(aes(label = comma(n)), position = position_dodge(0.8), vjust = -0.3, fontface = "bold")
+}
+
+p
+savep(p, "02_APA_direction_counts")
+```
+
+percentage of genes
+```{r}
+direction_percent <- apa_all %>%
+  group_by(tissue) %>%
+  mutate(total = n()) %>%
+  ungroup() %>%
+  filter(selected) %>%
+  count(tissue, direction, total, name = "n") %>%
+  mutate(
+    percent = 100 * n / total,
+    label = paste0(
+      comma(n),
+      "\n(",
+      sprintf("%.1f%%", percent),
+      ")"
+    )
+  )
+
+p <- ggplot(
+  direction_percent,
+  aes(tissue, percent, fill = direction)
+) +
+  geom_col(
+    position = position_dodge(0.8),
+    width = 0.7
+  ) +
+  scale_fill_manual(values = APA_COLORS) +
+  scale_y_continuous(
+    labels = label_number(suffix = "%"),
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "Genes with APA remodeling",
+    subtitle = paste0("|ΔWPI| ≥ ", DELTA_WPI_CUTOFF),
+    x = NULL,
+    y = "Percent of tested genes",
+    fill = NULL
+  )
+
+if (SHOW_BAR_NUMBERS) {
+  p <- p +
+    geom_text(
+      aes(label = label),
+      position = position_dodge(0.8),
+      vjust = -0.2,
+      fontface = "bold"
+    )
+}
+
+p
+savep(p, "03_APA_direction_percent")
+```
+
+ΔWPI distribution
+```{r}
+p <- ggplot(
+  apa_all,
+  aes(delta_wpi, fill = APA_class)
+) +
+  geom_histogram(
+    bins = 80,
+    alpha = 0.8
+  ) +
+  geom_vline(
+    xintercept = c(
+      -DELTA_WPI_CUTOFF,
+      DELTA_WPI_CUTOFF
+    ),
+    linetype = "dashed"
+  ) +
+  facet_wrap(~tissue, scales = "free_y") +
+  scale_fill_manual(values = APA_COLORS) +
+  labs(
+    title = "Distribution of APA effect sizes",
+    x = expression(Delta*"WPI (Mettl3KO - Mettl3WT)"),
+    y = "Genes",
+    fill = NULL
+  )
+
+p
+savep(p, "04_deltaWPI_distribution", 10, 6)
+```
+
+CLL vs NM ΔWPI boxplots with brackets
+```{r}
+box_df <- apa_all %>%
+  filter(
+    selected,
+    direction %in% c("Lengthening", "Shortening")
+  )
+
+valid <- box_df %>%
+  distinct(direction, tissue) %>%
+  count(direction) %>%
+  filter(n == 2) %>%
+  pull(direction)
+
+box_df <- box_df %>%
+  filter(direction %in% valid)
+
+tissue_labels <- legend_n(
+  box_df,
+  "tissue"
+)
+
+if (nrow(box_df)) {
+
+  p <- ggplot(
+    box_df,
+    aes(tissue, delta_wpi, fill = tissue)
+  ) +
+    geom_boxplot(
+      width = 0.6,
+      outlier.shape = NA,
+      alpha = 0.8
+    ) +
+    geom_jitter(
+      width = 0.12,
+      alpha = 0.25,
+      size = 1
+    ) +
+    facet_wrap(
+      ~direction,
+      scales = "free_y"
+    ) +
+    scale_fill_manual(
+      values = TISSUE_COLORS,
+      labels = if (SHOW_LEGEND_N) tissue_labels else waiver()
+    ) +
+    labs(
+      title = "Distribution of APA effect sizes",
+      subtitle = paste0("|ΔWPI| ≥ ", DELTA_WPI_CUTOFF),
+      x = NULL,
+      y = expression(Delta*"WPI"),
+      fill = NULL
+    )
+
+  if (SHOW_BRACKETS) {
+    p <- p +
+      stat_compare_means(
+        comparisons = list(c("CLL", "NM")),
+        method = "wilcox.test",
+        label = P_LABEL,
+        tip.length = 0.02
+      )
+  }
+
+  p
+  savep(p, "05_deltaWPI_boxplot_CLL_vs_NM", 9, 7)
+}
+```
+
+Mean WPI vs ΔWPI effect plots
+```{r}
+for (x in unique(apa_all$tissue)) {
+
+  d <- apa_all %>%
+    filter(
+      tissue == x,
+      !is.na(mean_wpi),
+      !is.na(delta_wpi)
+    )
+
+  top <- d %>%
+    filter(selected) %>%
+    arrange(desc(abs(delta_wpi))) %>%
+    slice_head(n = TOP_N_LABELS)
+
+  class_labels <- legend_n(
+    d,
+    "APA_class"
+  )
+
+  p <- ggplot(
+    d,
+    aes(
+      mean_wpi,
+      delta_wpi,
+      color = APA_class
+    )
+  ) +
+    geom_hline(
+      yintercept = 0,
+      linetype = "dashed"
+    ) +
+    geom_hline(
+      yintercept = c(
+        -DELTA_WPI_CUTOFF,
+        DELTA_WPI_CUTOFF
+      ),
+      linetype = "dotted"
+    ) +
+    geom_point(
+      alpha = 0.65,
+      size = 2
+    ) +
+    geom_text_repel(
+      data = top,
+      aes(label = gene_label),
+      size = 3,
+      max.overlaps = Inf
+    ) +
+    scale_color_manual(
+      values = APA_COLORS,
+      labels = if (SHOW_LEGEND_N) class_labels else waiver()
+    ) +
+    labs(
+      title = paste(x, "APA effect plot"),
+      subtitle = paste0("|ΔWPI| ≥ ", DELTA_WPI_CUTOFF),
+      x = "Mean WPI",
+      y = expression(Delta*"WPI"),
+      color = "APA class"
+    )
+
+  print(p)
+
+  savep(
+    p,
+    paste0("06_", x, "_APA_effect_plot"),
+    9,
+    7
+  )
+}
+```
+
+Top APA-remodeled genes
+```{r}
+top_genes <- apa_all %>%
+  filter(selected) %>%
+  group_by(tissue) %>%
+  slice_max(
+    abs(delta_wpi),
+    n = TOP_N_GENES,
+    with_ties = FALSE
+  ) %>%
+  ungroup()
+
+write_csv(
+  top_genes,
+  file.path(TAB, "06_top_APA_genes.csv")
+)
+
+for (x in unique(top_genes$tissue)) {
+
+  d <- top_genes %>%
+    filter(tissue == x) %>%
+    mutate(
+      gene_plot = fct_reorder(
+        gene_label,
+        delta_wpi
+      )
+    )
+
+  p <- ggplot(
+    d,
+    aes(delta_wpi, gene_plot, fill = direction)
+  ) +
+    geom_col(width = 0.72) +
+    geom_vline(xintercept = 0) +
+    scale_fill_manual(values = APA_COLORS) +
+    labs(
+      title = paste(x, "strongest APA changes"),
+      subtitle = paste0(
+        "Top ",
+        TOP_N_GENES,
+        " genes by |ΔWPI|"
+      ),
+      x = expression(Delta*"WPI"),
+      y = NULL,
+      fill = NULL
+    )
+
+  if (SHOW_BAR_NUMBERS) {
+    p <- p +
+      geom_text(
+        aes(
+          label = sprintf("%.2f", delta_wpi),
+          hjust = ifelse(delta_wpi > 0, -0.1, 1.1)
+        ),
+        size = 3
+      ) +
+      coord_cartesian(clip = "off")
+  }
+
+  print(p)
+
+  savep(
+    p,
+    paste0("07_", x, "_top_APA_genes"),
+    10,
+    9
+  )
+}
+```
+
+APA event types
+```{r}
+event_counts <- apa_all %>%
+  filter(
+    selected,
+    !is.na(event_type),
+    event_type != ""
+  ) %>%
+  count(
+    tissue,
+    event_type,
+    direction,
+    name = "n"
+  )
+
+if (nrow(event_counts)) {
+
+  p <- ggplot(
+    event_counts,
+    aes(event_type, n, fill = direction)
+  ) +
+    geom_col(
+      position = position_dodge(0.8)
+    ) +
+    facet_wrap(
+      ~tissue,
+      scales = "free_y"
+    ) +
+    scale_fill_manual(values = APA_COLORS) +
+    scale_y_continuous(
+      labels = comma,
+      expand = expansion(mult = c(0, 0.15))
+    ) +
+    labs(
+      title = "APA changes by event type",
+      x = NULL,
+      y = "Genes",
+      fill = NULL
+    ) +
+    theme(
+      axis.text.x = element_text(
+        angle = 45,
+        hjust = 1
+      )
+    )
+
+  if (SHOW_BAR_NUMBERS) {
+    p <- p +
+      geom_text(
+        aes(label = n),
+        position = position_dodge(0.8),
+        vjust = -0.25,
+        size = 3
+      )
+  }
+
+  p
+  savep(p, "08_APA_event_types", 11, 7)
+}
+```
+
+PAS-level summary
+```{r}
+if (nrow(apa_sites_all)) {
+
+  pas_summary <- apa_sites_all %>%
+    group_by(tissue) %>%
+    summarise(
+      PAS_tested = n(),
+      PAS_changes = sum(selected, na.rm = TRUE),
+
+      increased_PAU = sum(
+        selected & delta_pau > 0,
+        na.rm = TRUE
+      ),
+
+      decreased_PAU = sum(
+        selected & delta_pau < 0,
+        na.rm = TRUE
+      ),
+
+      median_abs_delta_PAU =
+        median(abs(delta_pau), na.rm = TRUE),
+
+      .groups = "drop"
+    )
+
+  pas_summary
+
+  write_csv(
+    pas_summary,
+    file.path(TAB, "07_PAS_summary.csv")
+  )
+}
+```
+
+PAS usage barplot
+```{r}
+if (nrow(apa_sites_all)) {
+
+  top_pas <- apa_sites_all %>%
+    filter(selected) %>%
+    group_by(tissue) %>%
+    slice_max(
+      abs(delta_pau),
+      n = TOP_N_GENES,
+      with_ties = FALSE
+    ) %>%
+    ungroup()
+
+  write_csv(
+    top_pas,
+    file.path(TAB, "08_top_PAS_changes.csv")
+  )
+}
+```
+
+CLL vs NM gene comparison
+```{r}
+cll <- apa_all %>%
+  filter(tissue == "CLL") %>%
+  distinct(gene_key, .keep_all = TRUE) %>%
+  select(
+    gene_key,
+    gene_id,
+    gene_name,
+    gene_label,
+    CLL_delta_wpi = delta_wpi,
+    CLL_selected = selected
+  )
+
+nm <- apa_all %>%
+  filter(tissue == "NM") %>%
+  distinct(gene_key, .keep_all = TRUE) %>%
+  select(
+    gene_key,
+    NM_delta_wpi = delta_wpi,
+    NM_selected = selected
+  )
+
+cross <- inner_join(
+  cll,
+  nm,
+  by = "gene_key"
+) %>%
+  mutate(
+    recurrence = case_when(
+
+      CLL_selected &
+      NM_selected &
+      CLL_delta_wpi > 0 &
+      NM_delta_wpi > 0 ~
+        "Shared lengthening",
+
+      CLL_selected &
+      NM_selected &
+      CLL_delta_wpi < 0 &
+      NM_delta_wpi < 0 ~
+        "Shared shortening",
+
+      CLL_selected &
+      NM_selected ~
+        "Shared discordant",
+
+      CLL_selected ~
+        "CLL only",
+
+      NM_selected ~
+        "NM only",
+
+      TRUE ~
+        "Below cutoff"
+    )
+  )
+
+write_csv(
+  cross,
+  file.path(TAB, "09_CLL_vs_NM_APA_matrix.csv")
+)
+```
+
+Recurrence barplot
+```{r}
+rec_counts <- cross %>%
+  filter(recurrence != "Below cutoff") %>%
+  count(recurrence, name = "n") %>%
+  mutate(
+    recurrence = fct_reorder(
+      recurrence,
+      n
+    )
+  )
+
+p <- ggplot(
+  rec_counts,
+  aes(n, recurrence, fill = recurrence)
+) +
+  geom_col(show.legend = FALSE) +
+  scale_fill_manual(values = RECURRENCE_COLORS) +
+  scale_x_continuous(
+    labels = comma,
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "Recurrence of APA changes between CLL and NM",
+    subtitle = paste0("|ΔWPI| ≥ ", DELTA_WPI_CUTOFF),
+    x = "Number of genes",
+    y = NULL
+  )
+
+if (SHOW_BAR_NUMBERS) {
+  p <- p +
+    geom_text(
+      aes(label = comma(n)),
+      hjust = -0.2,
+      fontface = "bold"
+    )
+}
+
+p
+savep(p, "10_CLL_vs_NM_APA_recurrence", 9, 6)
+```
+
+
+```{r}
+cross_plot <- cross %>%
+  filter(
+    !is.na(CLL_delta_wpi),
+    !is.na(NM_delta_wpi)
+  )
+
+rho <- cor(
+  cross_plot$CLL_delta_wpi,
+  cross_plot$NM_delta_wpi,
+  method = "spearman",
+  use = "complete.obs"
+)
+
+rec_labels <- legend_n(
+  cross_plot,
+  "recurrence"
+)
+
+top_shared <- cross_plot %>%
+  filter(
+    CLL_selected,
+    NM_selected
+  ) %>%
+  arrange(
+    desc(
+      abs(CLL_delta_wpi) +
+      abs(NM_delta_wpi)
+    )
+  ) %>%
+  slice_head(n = TOP_N_LABELS)
+
+p <- ggplot(
+  cross_plot,
+  aes(
+    CLL_delta_wpi,
+    NM_delta_wpi,
+    color = recurrence
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed"
+  ) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed"
+  ) +
+  geom_point(
+    alpha = 0.65,
+    size = 2
+  ) +
+  geom_text_repel(
+    data = top_shared,
+    aes(label = gene_label),
+    size = 3,
+    max.overlaps = Inf
+  ) +
+  scale_color_manual(
+    values = RECURRENCE_COLORS,
+    labels = if (SHOW_LEGEND_N) rec_labels else waiver()
+  ) +
+  labs(
+    title = "CLL vs NM APA concordance",
+    subtitle = paste0(
+      "Spearman ρ = ",
+      round(rho, 3),
+      " | |ΔWPI| ≥ ",
+      DELTA_WPI_CUTOFF
+    ),
+    x = expression("CLL "*Delta*"WPI"),
+    y = expression("NM "*Delta*"WPI"),
+    color = "APA class"
+  )
+
+p
+savep(p, "11_CLL_vs_NM_deltaWPI_concordance", 9, 8)
+```
+
+
+```{r}
+shared <- cross %>%
+  filter(CLL_selected, NM_selected)
+
+concordant <- shared %>%
+  filter(recurrence %in% c(
+      "Shared lengthening",
+      "Shared shortening"
+    )
+  )
+
+discordant <- shared %>%
+  filter(
+    recurrence == "Shared discordant"
+  )
+
+cll_only <- cross %>%
+  filter(
+    recurrence == "CLL only"
+  )
+
+nm_only <- cross %>%
+  filter(
+    recurrence == "NM only"
+  )
+
+write_csv(
+  shared,
+  file.path(TAB, "10_shared_APA_genes.csv")
+)
+
+write_csv(
+  concordant,
+  file.path(TAB, "11_concordant_shared_APA_genes.csv")
+)
+
+write_csv(
+  discordant,
+  file.path(TAB, "12_discordant_shared_APA_genes.csv")
+)
+
+write_csv(
+  cll_only,
+  file.path(TAB, "13_CLL_specific_APA_genes.csv")
+)
+
+write_csv(
+  nm_only,
+  file.path(TAB, "14_NM_specific_APA_genes.csv")
+)
+```
+
+
+```{r}
+```
+
+Top recurrent genes
+```{r}
+top_recurrent <- concordant %>%
+  mutate(
+    mean_abs_delta_wpi =
+      (
+        abs(CLL_delta_wpi) +
+        abs(NM_delta_wpi)
+      ) / 2
+  ) %>%
+  arrange(
+    desc(mean_abs_delta_wpi)
+  )
+
+top_recurrent %>%
+  select(
+    gene_label,
+    CLL_delta_wpi,
+    NM_delta_wpi,
+    recurrence,
+    mean_abs_delta_wpi
+  ) %>%
+  slice_head(n = 50)
+
+write_csv(
+  top_recurrent,
+  file.path(TAB, "15_top_recurrent_APA_genes.csv")
+)
+```
+
+Export selected gene/PAS results
+```{r}
+write_csv(
+  apa_all %>%
+    filter(selected) %>%
+    arrange(
+      tissue,
+      desc(abs(delta_wpi))
+    ),
+  file.path(TAB, "16_ALL_selected_gene_APA.csv")
+)
+
+if (nrow(apa_sites_all)) {
+
+  write_csv(
+    apa_sites_all %>%
+      filter(selected) %>%
+      arrange(
+        tissue,
+        desc(abs(delta_pau))
+      ),
+    file.path(TAB, "17_ALL_selected_PAS_APA.csv")
+  )
+}
+
+cat(
+  "\nΔWPI cutoff:", DELTA_WPI_CUTOFF,
+  "\nΔPAU cutoff:", DELTA_PAU_CUTOFF,
+  "\n\nFigures:", FIG,
+  "\nTables:", TAB,
+  "\n"
+)
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+

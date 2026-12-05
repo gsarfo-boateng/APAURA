@@ -1,0 +1,29 @@
+--- a/pyranges/pyranges.py
++++ b/pyranges/pyranges.py
+@@ -1705,7 +1705,7 @@
+         For printing, the PyRanges was sorted on Chromosome and Strand.
+         """
+ 
+-        subsetter = np.zeros(len(self), dtype=np.bool)
++        subsetter = np.zeros(len(self), dtype=bool)
+         subsetter[:n] = True
+         return self[subsetter]
+ 
+@@ -3571,7 +3571,7 @@
+         ValueError: Cannot take a larger sample than population when 'replace=False'
+         """
+         sample = np.random.choice(len(self), size=n, replace=False)
+-        subsetter = np.zeros(len(self), dtype=np.bool)
++        subsetter = np.zeros(len(self), dtype=bool)
+         subsetter[sample] = True
+         return self[subsetter]
+ 
+@@ -4533,7 +4533,7 @@
+         For printing, the PyRanges was sorted on Chromosome and Strand.
+         """
+ 
+-        subsetter = np.zeros(len(self), dtype=np.bool)
++        subsetter = np.zeros(len(self), dtype=bool)
+         subsetter[(len(self) - n):] = True
+         return self[subsetter]
+ 

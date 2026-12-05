@@ -1,0 +1,13 @@
+diff --git a/setup.py b/setup.py
+index 98e0ecf..5435354 100644
+--- a/setup.py
++++ b/setup.py
+@@ -8,7 +8,7 @@ with open('README.md') as readme_file:
+ requirements = [
+     'setuptools',
+     'tqdm',
+-    'numpy<=1.23',
++    'numpy>=1.23,<2',
+     'click',
+     'pandas',
+     'pybigwig',
