@@ -10,10 +10,15 @@ public final class MultipleTesting {
 
     /** Benjamini-Hochberg false-discovery-rate correction. */
     public static double[] bh(final double[] pValues) {
-        Integer[] order = new Integer[pValues.length];
+        java.util.List<Integer> valid = new java.util.ArrayList<Integer>();
         for (int i = 0; i < pValues.length; i++) {
-            order[i] = i;
+            double p = pValues[i];
+            if (Double.isNaN(p)) continue;
+            if (!Double.isFinite(p) || p < 0.0 || p > 1.0)
+                throw new IllegalArgumentException("Invalid p-value at index " + i + ": " + p);
+            valid.add(i);
         }
+        Integer[] order = valid.toArray(new Integer[valid.size()]);
 
         Arrays.sort(order, new Comparator<Integer>() {
             @Override
@@ -23,11 +28,12 @@ public final class MultipleTesting {
         });
 
         double[] qValues = new double[pValues.length];
+        Arrays.fill(qValues, Double.NaN);
         double runningMinimum = 1.0;
 
-        for (int rankIndex = pValues.length - 1; rankIndex >= 0; rankIndex--) {
+        for (int rankIndex = order.length - 1; rankIndex >= 0; rankIndex--) {
             int originalIndex = order[rankIndex];
-            double adjusted = pValues[originalIndex] * pValues.length / (rankIndex + 1.0);
+            double adjusted = pValues[originalIndex] * order.length / (rankIndex + 1.0);
             runningMinimum = Math.min(runningMinimum, adjusted);
             qValues[originalIndex] = Math.min(1.0, runningMinimum);
         }

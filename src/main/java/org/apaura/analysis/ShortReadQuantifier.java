@@ -1,7 +1,5 @@
 package org.apaura.analysis;
 
-import org.apaura.io.AlignmentReader;
-import org.apaura.io.AlignmentReaderFactory;
 import org.apaura.io.AlignmentRecord;
 import org.apaura.model.CoverageSegment;
 import org.apaura.model.Interval;
@@ -389,16 +387,13 @@ public final class ShortReadQuantifier {
         long alignmentsUsed = 0;
         long alignmentsUsedForIpa = 0;
         long alignmentsUsedForAle = 0;
+        long geometryOnlyMatched = 0, geometryOnlyOpposite = 0, geometryAmbiguous = 0;
 
-        try (AlignmentReader reader = AlignmentReaderFactory.open(bam)) {
-            AlignmentRecord alignment;
-            while ((alignment = reader.next()) != null) {
+        try (ShortReadFragmentReader reader = ShortReadFragmentReader.open(bam, minMapq, keepDuplicates, library)) {
+            ShortReadFragmentReader.Fragment fragment;
+            while ((fragment = reader.next()) != null) {
                 alignmentsSeen++;
-                if (!isUsable(alignment, minMapq, keepDuplicates)) {
-                    continue;
-                }
-
-                Strand transcriptStrand = transcriptStrand(alignment, library);
+                Strand transcriptStrand = fragment.strand;
                 Set<Integer> commonSegmentHits = new HashSet<Integer>();
                 Set<Integer> ipaCommonHits = new HashSet<Integer>();
                 Set<Integer> ipaSpecificHits = new HashSet<Integer>();
@@ -406,13 +401,18 @@ public final class ShortReadQuantifier {
                 Map<Integer, Set<Integer>> aleHits =
                         new HashMap<Integer, Set<Integer>>();
                 boolean overlapsApaRegion = false;
+                boolean geometryMatched = false, geometryOpposite = false;
 
-                for (Interval block : alignment.alignedBlocks) {
+                for (Interval block : fragment.blocks) {
                     for (SegmentRef segment : index.candidates(
-                            alignment.referenceName,
+                            fragment.chrom,
                             block.start0,
                             block.end0
                     )) {
+                        if (Math.min(block.end0, segment.end0) > Math.max(block.start0, segment.start0)) {
+                            if (strandMatches(segment.group.strand, transcriptStrand, library)) geometryMatched = true;
+                            else geometryOpposite = true;
+                        }
                         if (!strandMatches(
                                 segment.group.strand,
                                 transcriptStrand,
@@ -436,10 +436,14 @@ public final class ShortReadQuantifier {
                     }
 
                     for (IpaWindowRef window : ipaIndex.candidates(
-                            alignment.referenceName,
+                            fragment.chrom,
                             block.start0,
                             block.end0
                     )) {
+                        if (Math.min(block.end0, window.end0) > Math.max(block.start0, window.start0)) {
+                            if (strandMatches(window.group.strand, transcriptStrand, library)) geometryMatched = true;
+                            else geometryOpposite = true;
+                        }
                         if (!strandMatches(
                                 window.group.strand,
                                 transcriptStrand,
@@ -464,10 +468,14 @@ public final class ShortReadQuantifier {
                     }
 
                     for (AleRegionRef region : aleIndex.regionCandidates(
-                            alignment.referenceName,
+                            fragment.chrom,
                             block.start0,
                             block.end0
                     )) {
+                        if (Math.min(block.end0, region.end0) > Math.max(block.start0, region.start0)) {
+                            if (strandMatches(region.group.strand, transcriptStrand, library)) geometryMatched = true;
+                            else geometryOpposite = true;
+                        }
                         if (!strandMatches(
                                 region.group.strand,
                                 transcriptStrand,
@@ -485,6 +493,7 @@ public final class ShortReadQuantifier {
 
                 // Junction support is especially important for ALE branches whose
                 // terminal exons have little or no branch-unique exonic sequence.
+                for (AlignmentRecord alignment : fragment.mates) {
                 for (int blockIndex = 1; blockIndex < alignment.alignedBlocks.size(); blockIndex++) {
                     Interval left = alignment.alignedBlocks.get(blockIndex - 1);
                     Interval right = alignment.alignedBlocks.get(blockIndex);
@@ -492,7 +501,7 @@ public final class ShortReadQuantifier {
                         continue;
                     }
                     for (AleBranchRef ref : aleIndex.anchorCandidates(
-                            alignment.referenceName,
+                            fragment.chrom,
                             right.start0
                     )) {
                         if (ref.group.strand == Strand.PLUS
@@ -501,7 +510,7 @@ public final class ShortReadQuantifier {
                         }
                     }
                     for (AleBranchRef ref : aleIndex.anchorCandidates(
-                            alignment.referenceName,
+                            fragment.chrom,
                             left.end0
                     )) {
                         if (ref.group.strand == Strand.MINUS
@@ -509,6 +518,8 @@ public final class ShortReadQuantifier {
                             addAleHit(aleHits, ref.groupIndex, ref.branchIndex);
                         }
                     }
+                }
+
                 }
 
                 for (Integer groupIndex : commonSegmentHits) {
@@ -533,6 +544,9 @@ public final class ShortReadQuantifier {
                     }
                 }
 
+                if (geometryMatched && geometryOpposite) geometryAmbiguous++;
+                else if (geometryMatched) geometryOnlyMatched++;
+                else if (geometryOpposite) geometryOnlyOpposite++;
                 if (overlapsApaRegion) {
                     alignmentsUsed++;
                 }
@@ -548,12 +562,32 @@ public final class ShortReadQuantifier {
         }
 
         System.err.println(
-                "[APAURA] short-read alignments seen=" + alignmentsSeen
+                "[APAURA] short-read usable fragments seen=" + alignmentsSeen
                         + " overlapping_APA_regions=" + alignmentsUsed
                         + " overlapping_IPA_windows=" + alignmentsUsedForIpa
                         + " assigned_ALE_evidence=" + alignmentsUsedForAle
                         + " file=" + bam
         );
+
+        long informative = geometryOnlyMatched + geometryOnlyOpposite;
+        long anyWindow = informative + geometryAmbiguous;
+        double concordance = informative == 0 || library == null || "unstranded".equalsIgnoreCase(library)
+                ? Double.NaN : geometryOnlyMatched / (double) informative;
+        System.err.println("[APAURA] short-read window strand QC file=" + bam
+                + " library=" + library + " usable_fragments=" + alignmentsSeen
+                + " matching_only=" + geometryOnlyMatched + " opposite_only=" + geometryOnlyOpposite
+                + " ambiguous=" + geometryAmbiguous + " concordance=" + concordance);
+        if ((!groups.isEmpty() || !ipaGroups.isEmpty() || !aleGroups.isEmpty()) && anyWindow == 0) {
+            System.err.println("[APAURA] WARNING: no usable fragments overlap APA target windows file=" + bam
+                    + ". Check coverage, assembly, contig names and filters (junction-only ALE evidence is not included in this diagnostic).");
+        }
+        if (library != null && !"unstranded".equalsIgnoreCase(library) && informative > 0) {
+            if (concordance < 0.2) System.err.println("[APAURA] WARNING: low strand concordance file=" + bam
+                    + ". Verify --library; no automatic strand change applied.");
+            else if (informative >= 20 && concordance >= 0.4 && concordance <= 0.6)
+                System.err.println("[APAURA] WARNING: near-balanced strand concordance file=" + bam
+                    + ". Verify strandedness and possible antisense transcription.");
+        }
 
         List<ShortReadQuantification> apaResults =
                 new ArrayList<ShortReadQuantification>();
@@ -606,24 +640,6 @@ public final class ShortReadQuantifier {
                     new long[groups.get(groupIndex).segments.size()];
         }
         return alignedBases;
-    }
-
-    private static boolean isUsable(
-            AlignmentRecord alignment,
-            int minMapq,
-            boolean keepDuplicates
-    ) {
-        if (alignment.isUnmapped()
-                || alignment.isSecondary()
-                || alignment.isSupplementary()
-                || alignment.isQcFail()
-                || alignment.mapq < minMapq) {
-            return false;
-        }
-        if (!keepDuplicates && alignment.isDuplicate()) {
-            return false;
-        }
-        return !alignment.alignedBlocks.isEmpty();
     }
 
     private static boolean strandMatches(
@@ -710,7 +726,7 @@ public final class ShortReadQuantifier {
 
     /**
      * Converts fractional PAU estimates to integer effective counts while preserving
-     * the total number of reads crossing the common segment.
+     * the total number of fragments crossing the common segment.
      */
     private static int[] allocateCounts(double[] probabilities, int totalReads) {
         int[] counts = new int[probabilities.length];
@@ -769,37 +785,4 @@ public final class ShortReadQuantifier {
         return best;
     }
 
-    private static Strand transcriptStrand(AlignmentRecord alignment, String mode) {
-        if (mode == null || "unstranded".equalsIgnoreCase(mode)) {
-            return Strand.UNKNOWN;
-        }
-
-        Strand alignmentStrand = alignment.alignmentStrand();
-        if (isForwardMode(mode)) {
-            return alignment.isPaired() && alignment.isSecondOfPair()
-                    ? alignmentStrand.flip()
-                    : alignmentStrand;
-        }
-        if (isReverseMode(mode)) {
-            return alignment.isPaired() && alignment.isSecondOfPair()
-                    ? alignmentStrand
-                    : alignmentStrand.flip();
-        }
-        throw new IllegalArgumentException(
-                "Unknown --library mode: " + mode
-                        + " (use unstranded, forward, or reverse)"
-        );
-    }
-
-    private static boolean isForwardMode(String mode) {
-        return "forward".equalsIgnoreCase(mode)
-                || "secondstrand".equalsIgnoreCase(mode)
-                || "fr-secondstrand".equalsIgnoreCase(mode);
-    }
-
-    private static boolean isReverseMode(String mode) {
-        return "reverse".equalsIgnoreCase(mode)
-                || "firststrand".equalsIgnoreCase(mode)
-                || "fr-firststrand".equalsIgnoreCase(mode);
-    }
 }

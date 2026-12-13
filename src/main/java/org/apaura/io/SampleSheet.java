@@ -8,6 +8,8 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Locale;
 
 public final class SampleSheet {
@@ -27,25 +29,51 @@ public final class SampleSheet {
             ColumnIndices columns = findColumns(headerLine);
             List<Sample> samples = new ArrayList<Sample>();
             String line;
+            int lineNumber = 1;
+            Set<String> seenSamples = new HashSet<String>();
+            List<File> seenInputs = new ArrayList<File>();
 
             while ((line = reader.readLine()) != null) {
+                lineNumber++;
                 if (line.trim().isEmpty() || line.startsWith("#")) {
                     continue;
                 }
 
-                String[] fields = line.split("\t");
+                String[] fields = line.split("\t", -1);
                 if (fields.length <= columns.maximumIndex()) {
-                    continue;
+                    throw new IOException("Malformed sample sheet row " + lineNumber
+                            + " in " + path + " (expected tab-separated columns)");
+                }
+                String name = fields[columns.sample];
+                String condition = fields[columns.condition];
+                String input = fields[columns.path];
+                if (name.trim().isEmpty() || condition.trim().isEmpty()
+                        || input.trim().isEmpty()) {
+                    throw new IOException("Blank required sample sheet field at row "
+                            + lineNumber + " in " + path);
+                }
+                if (!seenSamples.add(name)) {
+                    throw new IOException("Duplicate sample identifier '" + name
+                            + "' at row " + lineNumber + " in " + path);
                 }
 
-                File dataFile = new File(fields[columns.path]);
+                File dataFile = new File(input);
                 if (!dataFile.isAbsolute()) {
-                    dataFile = new File(sheetDirectory, fields[columns.path]);
+                    dataFile = new File(sheetDirectory, input);
                 }
 
+                File canonical = dataFile.getCanonicalFile();
+                for (File prior : seenInputs) {
+                    if (canonical.equals(prior) || (canonical.exists() && prior.exists()
+                            && java.nio.file.Files.isSameFile(canonical.toPath(), prior.toPath()))) {
+                        throw new IOException("Duplicate input at sample sheet row "
+                                + lineNumber + " in " + path + ": " + canonical);
+                    }
+                }
+                seenInputs.add(canonical);
                 samples.add(new Sample(
-                        fields[columns.sample],
-                        fields[columns.condition],
+                        name,
+                        condition,
                         dataFile.getPath()
                 ));
             }

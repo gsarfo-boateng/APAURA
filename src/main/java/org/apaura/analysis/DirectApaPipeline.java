@@ -118,7 +118,8 @@ public final class DirectApaPipeline {
                 aleThreshold,
                 ipaThreshold,
                 tutrThreshold,
-                "ks"
+                inputFormat != null && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")
+                        ? "ks" : "permutation"
         );
     }
 
@@ -150,11 +151,14 @@ public final class DirectApaPipeline {
     ) throws Exception {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
-        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest)) {
-            throw new IllegalArgumentException("--gene-test must be ks or common-dm");
+        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest) && !"permutation".equals(geneTest)) {
+            throw new IllegalArgumentException("--gene-test must be permutation, ks (descriptive only), or common-dm");
         }
         if (threePrimeSeq && !"ks".equals(geneTest)) {
-            throw new IllegalArgumentException("--gene-test common-dm is for run-direct/run-isoquant only");
+            throw new IllegalArgumentException("--gene-test overrides are for run-direct/run-isoquant only; run-3seq retains experimental moderated DM");
+        }
+        if (!threePrimeSeq && "ks".equals(geneTest)) {
+            System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
         }
         File outputDirectory = ensureOutputDirectory(outDir);
         File detailsDirectory =
@@ -163,6 +167,9 @@ public final class DirectApaPipeline {
                 );
         List<Sample> samples = SampleSheet.read(sampleSheet);
         validateConditions(samples, control, caseCondition);
+        if ("isoquant".equalsIgnoreCase(inputFormat)) {
+            samples = IsoQuantEndExtractor.resolveSamples(samples);
+        }
 
         Map<String, Map<EndKey, Integer>> endCounts = extractEnds(
                 samples,
@@ -183,6 +190,8 @@ public final class DirectApaPipeline {
                         + allSites.size()
                         + " cluster_distance="
                         + clusterDistance
+                        + " strategy=" + SiteClusterer.STRATEGY
+                        + " max_span_nt=" + (2L * clusterDistance)
                         + " representative="
                         + clusterRepresentative
         );
@@ -194,7 +203,9 @@ public final class DirectApaPipeline {
         }
 
         GtfAnnotation annotation = GtfAnnotation.load(gtf);
+        validateEndpointChromosomes(samples, endCounts, annotation);
         annotation.annotate(allSites, annotationSlop);
+        reportAnnotationAssignment(samples, allSites, strandMode, inputFormat);
 
         TerminalStructureResolver.assign(
                 annotation.transcripts(),
@@ -257,6 +268,11 @@ public final class DirectApaPipeline {
         );
 
         
+        if (!threePrimeSeq && "permutation".equals(geneTest)) {
+            GenePermutation.run(samples, retainedSites, differential.genes,
+                    filtered.geneTotals, control, caseCondition, minGeneReads, fdr,
+                    new File(detailsDirectory, "gene_permutation.tsv"));
+        }
         // COMMON_DM_LONG_READ: independent gene-level inference.
         if (!threePrimeSeq && "common-dm".equals(geneTest)) {
             ThreeSeqGeneDifferential.Batch dm = ThreeSeqGeneDifferential.test(
@@ -436,6 +452,46 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
             endCounts.put(sample.name, sampleEnds);
         }
         return endCounts;
+    }
+
+    private static void validateEndpointChromosomes(
+            List<Sample> samples, Map<String, Map<EndKey, Integer>> endCounts,
+            GtfAnnotation annotation) throws IOException {
+        for (Sample sample : samples) {
+            long total = 0, shared = 0;
+            Set<String> unmatched = new java.util.TreeSet<String>();
+            for (Map.Entry<EndKey, Integer> e : endCounts.get(sample.name).entrySet()) {
+                total += e.getValue();
+                if (annotation.hasChromosome(e.getKey().chrom)) shared += e.getValue();
+                else unmatched.add(e.getKey().chrom);
+            }
+            System.err.println("[APAURA] endpoint chromosome QC sample=" + sample.name
+                    + " retained_ends=" + total + " ends_on_annotated_chromosomes=" + shared);
+            if (total > 0 && shared == 0) throw new IOException("No shared chromosome between endpoint evidence and GTF: sample="
+                    + sample.name + " unmatched=" + unmatched + ". Check assembly and contig naming (e.g. chr1 vs 1)." );
+            if (total == 0) System.err.println("[APAURA] WARNING: no retained endpoint evidence sample=" + sample.name);
+            else if (shared < total) System.err.println("[APAURA] WARNING: endpoints on unannotated chromosomes sample="
+                    + sample.name + " count=" + (total-shared) + " chromosomes=" + unmatched);
+        }
+    }
+
+    private static void reportAnnotationAssignment(List<Sample> samples, List<SiteCluster> sites,
+            String strandMode, String inputFormat) {
+        for (Sample sample : samples) {
+            long total = 0, assigned = 0;
+            for (SiteCluster site : sites) {
+                int n = count(site, sample.name);
+                total += n;
+                if (!".".equals(site.geneId)) assigned += n;
+            }
+            double fraction = total == 0 ? Double.NaN : assigned / (double) total;
+            System.err.println("[APAURA] PAS annotation QC sample=" + sample.name
+                    + " assigned_ends=" + assigned + " total_ends=" + total
+                    + " assigned_fraction=" + fraction + " strand_mode=" + strandMode
+                    + " input_format=" + inputFormat);
+            if (total > 0 && fraction < 0.2) System.err.println("[APAURA] WARNING: low PAS annotation assignment sample="
+                    + sample.name + ". Check strand mode, protocol, annotation, and assembly; no automatic flip applied.");
+        }
     }
 
     private static void writeSites(File file, List<SiteCluster> sites) throws IOException {
@@ -832,6 +888,8 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
             writer.println("control=" + control);
             writer.println("case=" + caseCondition);
             writer.println("cluster_distance=" + clusterDistance);
+            writer.println("cluster_strategy=" + SiteClusterer.STRATEGY);
+            writer.println("cluster_max_span_nt=" + (2L * clusterDistance));
             writer.println("cluster_representative=" + clusterRepresentative);
             writer.println("min_gene_reads_per_condition=" + minGeneReads);
             writer.println("min_site_reads_pooled=" + minSiteReads);
@@ -844,7 +902,7 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
             writer.println("min_ipa_delta=" + ipaThreshold);
             writer.println("min_tutr_shift=" + tutrThreshold);
             writer.println(
-                    "gene_level_test=tie-adjusted discrete two-sample ECDF maximum-distance test"
+                    "gene_level_test=see canonical run_info.txt; pooled ECDF descriptive only"
             );
         }
     }

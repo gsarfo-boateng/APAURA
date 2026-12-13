@@ -5,7 +5,7 @@ import java.util.TreeSet;
 
 /**
  * Two-sample ECDF maximum-distance statistic for discrete PAS coordinates.
- * A tie-aware normal approximation is used for the reported p-value.
+ * Descriptive pooled endpoint ECDF only; z and pvalue are deliberately NA.
  */
 public final class TieAdjustedKs {
     private TieAdjustedKs() {
@@ -44,10 +44,9 @@ public final class TieAdjustedKs {
 
         long controlTotal = sumPositiveCounts(controlCounts);
         long caseTotal = sumPositiveCounts(caseCounts);
-        long combinedTotal = controlTotal + caseTotal;
 
         if (controlTotal <= 0 || caseTotal <= 0 || positions.isEmpty()) {
-            return new Result(0.0, 0.0, -1, 0.0, 1.0);
+            return new Result(Double.NaN, Double.NaN, -1, Double.NaN, Double.NaN);
         }
 
         long cumulativeControl = 0;
@@ -55,7 +54,6 @@ public final class TieAdjustedKs {
         double maximumAbsoluteDifference = -1.0;
         double signedDifferenceAtMaximum = 0.0;
         int maximumDifferencePosition = -1;
-        double tieVariance = 0.0;
 
         for (int position : positions) {
             int controlAtPosition = get(controlCounts, position);
@@ -74,34 +72,15 @@ public final class TieAdjustedKs {
                 maximumDifferencePosition = position;
             }
 
-            double pooledFrequency =
-                    (double) (controlAtPosition + caseAtPosition) / combinedTotal;
-            tieVariance += pooledFrequency * (1.0 - pooledFrequency);
         }
 
-        double effectiveSampleSize =
-                (double) controlTotal * caseTotal / (controlTotal + caseTotal);
-        double zScore = 0.0;
-        double pValue = 1.0;
-
-        if (tieVariance > 0.0 && effectiveSampleSize > 0.0) {
-            zScore = signedDifferenceAtMaximum
-                    / Math.sqrt(tieVariance / effectiveSampleSize);
-            pValue = MathUtil.erfc(Math.abs(zScore) / Math.sqrt(2.0));
-            if (Double.isNaN(pValue) || pValue > 1.0) {
-                pValue = 1.0;
-            }
-            if (pValue < 0.0) {
-                pValue = 0.0;
-            }
-        }
 
         return new Result(
                 Math.max(0.0, maximumAbsoluteDifference),
                 signedDifferenceAtMaximum,
                 maximumDifferencePosition,
-                zScore,
-                pValue
+                Double.NaN,
+                Double.NaN
         );
     }
 

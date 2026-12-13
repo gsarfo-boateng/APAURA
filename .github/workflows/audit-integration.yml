@@ -1,0 +1,29 @@
+name: APAURA full regression and native integration
+on:
+  push:
+    branches: ['main', 'audit/**', 'development/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '21'
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y samtools python3 build-essential zlib1g-dev
+      - run: mvn -B clean verify
+      - run: bash tests/run_tests.sh
+      - run: mvn -B clean verify -Pnative
+      - run: APAURA_NATIVE_EXECUTABLE="$PWD/target/apaura" bash tests/run_tests.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: regression-reports-${{ github.sha }}
+          path: target/surefire-reports/

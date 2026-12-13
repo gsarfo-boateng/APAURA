@@ -27,6 +27,11 @@ public final class GtfAnnotation {
     private final Map<String, List<GeneModel>> genesByChromosome =
             new HashMap<String, List<GeneModel>>();
 
+    // Prefix maximum end for the list sorted by gene start; prevents premature
+    // termination when an earlier-starting gene contains a shorter nested gene.
+    private final Map<String, int[]> prefixMaxEndByChromosome =
+            new HashMap<String, int[]>();
+
     private final List<TranscriptModel> transcriptModels =
             new ArrayList<TranscriptModel>();
 
@@ -90,6 +95,9 @@ public final class GtfAnnotation {
             }
         }
 
+        if (genes.isEmpty()) {
+            throw new IOException("No gene models loaded from GTF: " + path);
+        }
         attachTranscriptTerminalExons(genes, transcripts);
         addFallbackTerminalExons(genes);
         annotation.indexGenes(genes);
@@ -356,6 +364,13 @@ public final class GtfAnnotation {
                     return Integer.compare(left.start0, right.start0);
                 }
             });
+            int[] prefix = new int[chromosomeGenes.size()];
+            int maxEnd = Integer.MIN_VALUE;
+            for (int i = 0; i < chromosomeGenes.size(); i++) {
+                maxEnd = Math.max(maxEnd, chromosomeGenes.get(i).end0);
+                prefix[i] = maxEnd;
+            }
+            prefixMaxEndByChromosome.put(chromosomeGenes.get(0).chrom, prefix);
         }
     }
 
@@ -410,6 +425,11 @@ public final class GtfAnnotation {
         return attributes;
     }
 
+    /** Exact chromosome names in parsed gene models; never silently aliases contigs. */
+    public boolean hasChromosome(String chromosome) {
+        return genesByChromosome.containsKey(chromosome);
+    }
+
     public void annotate(List<SiteCluster> sites, int slop) {
         for (SiteCluster site : sites) {
             List<GeneModel> chromosomeGenes = genesByChromosome.get(site.chrom);
@@ -417,7 +437,8 @@ public final class GtfAnnotation {
                 continue;
             }
 
-            Candidate best = bestCandidate(site, chromosomeGenes, slop);
+            Candidate best = bestCandidate(site, chromosomeGenes,
+                    prefixMaxEndByChromosome.get(site.chrom), slop);
             if (best != null) {
                 applyCandidate(site, best);
             }
@@ -428,6 +449,7 @@ public final class GtfAnnotation {
     private static Candidate bestCandidate(
             SiteCluster site,
             List<GeneModel> genes,
+            int[] prefixMaxEnd,
             int slop
     ) {
         Candidate best = null;
@@ -436,8 +458,11 @@ public final class GtfAnnotation {
 
         for (int i = upperBound - 1; i >= 0; i--) {
             GeneModel gene = genes.get(i);
-            if (gene.end0 + slop < position0) {
+            if ((long) prefixMaxEnd[i] + slop < position0) {
                 break;
+            }
+            if ((long) gene.end0 + slop < position0) {
+                continue;
             }
             if (!strandCompatible(site.strand, gene.strand)) {
                 continue;

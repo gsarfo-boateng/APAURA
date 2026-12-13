@@ -12,9 +12,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** Clusters nearby transcript-end coordinates into candidate poly(A) sites. */
 public final class SiteClusterer {
+    public static final String STRATEGY = "pooled_peak_radius_v1";
+
     private SiteClusterer() {
     }
 
@@ -37,7 +40,12 @@ public final class SiteClusterer {
     }
 
     /**
-     * Clusters coordinates separately by chromosome and strand.
+     * Clusters coordinates separately by chromosome and strand. Within each
+     * connected component, select peak anchors by descending pooled support
+     * (ties: smaller genomic coordinate), suppressing new anchors within
+     * distance of an existing anchor. Assign every endpoint to its nearest
+     * anchor (ties: smaller coordinate). Distance is a radius in nucleotides;
+     * the resulting observed cluster span cannot exceed twice the radius.
      * Representative modes are "mode" (highest pooled support) and
      * "median" (weighted median coordinate).
      */
@@ -47,6 +55,9 @@ public final class SiteClusterer {
             int distance,
             String representativeMode
     ) {
+        if (distance < 0) {
+            throw new IllegalArgumentException("PAS clustering radius must be non-negative");
+        }
         List<PoolPoint> pooledPoints = poolCoordinates(samples, perSample);
         Collections.sort(pooledPoints, new Comparator<PoolPoint>() {
             @Override
@@ -61,23 +72,22 @@ public final class SiteClusterer {
 
         while (startIndex < pooledPoints.size()) {
             int endIndex = findClusterEnd(pooledPoints, startIndex, distance);
-            List<PoolPoint> group = pooledPoints.subList(startIndex, endIndex);
-
-            int representative = chooseRepresentative(group, representativeMode);
-            PoolPoint first = group.get(0);
-            PoolPoint last = group.get(group.size() - 1);
-
-            SiteCluster cluster = new SiteCluster(
-                    String.format(Locale.ROOT, "PAS%07d", serial++),
-                    first.key.chrom,
-                    first.key.strand,
-                    first.key.pos0,
-                    last.key.pos0,
-                    representative
-            );
-
-            addSampleCounts(cluster, samples, perSample, group);
-            clusters.add(cluster);
+            List<PoolPoint> component = pooledPoints.subList(startIndex, endIndex);
+            for (List<PoolPoint> group : partitionByPeaks(component, distance)) {
+                int representative = chooseRepresentative(group, representativeMode);
+                PoolPoint first = group.get(0);
+                PoolPoint last = group.get(group.size() - 1);
+                SiteCluster cluster = new SiteCluster(
+                        String.format(Locale.ROOT, "PAS%07d", serial++),
+                        first.key.chrom,
+                        first.key.strand,
+                        first.key.pos0,
+                        last.key.pos0,
+                        representative
+                );
+                addSampleCounts(cluster, samples, perSample, group);
+                clusters.add(cluster);
+            }
             startIndex = endIndex;
         }
 
@@ -127,7 +137,7 @@ public final class SiteClusterer {
             PoolPoint current = points.get(endIndex);
             if (!current.key.chrom.equals(chromosome)
                     || current.key.strand != strand
-                    || current.key.pos0 - previousPosition > distance) {
+                    || (long) current.key.pos0 - previousPosition > distance) {
                 break;
             }
 
@@ -135,6 +145,49 @@ public final class SiteClusterer {
             endIndex++;
         }
         return endIndex;
+    }
+
+    private static List<List<PoolPoint>> partitionByPeaks(
+            List<PoolPoint> points, int radius
+    ) {
+        // Fast path: any anchor can cover a component whose entire span is <= radius.
+        if ((long) points.get(points.size() - 1).key.pos0 - points.get(0).key.pos0 <= radius) {
+            return Collections.singletonList(points);
+        }
+        List<PoolPoint> ranked = new ArrayList<PoolPoint>(points);
+        Collections.sort(ranked, new Comparator<PoolPoint>() {
+            @Override
+            public int compare(PoolPoint a, PoolPoint b) {
+                int support = Integer.compare(b.count, a.count);
+                return support != 0 ? support : Integer.compare(a.key.pos0, b.key.pos0);
+            }
+        });
+        TreeMap<Integer, List<PoolPoint>> anchors = new TreeMap<Integer, List<PoolPoint>>();
+        for (PoolPoint point : ranked) {
+            int pos = point.key.pos0;
+            Integer nearest = nearestAnchor(anchors, pos);
+            if (nearest == null || Math.abs((long) pos - nearest) > radius) {
+                anchors.put(pos, new ArrayList<PoolPoint>());
+            }
+        }
+        // Assign only after all anchors are selected. Every point is within radius
+        // of at least one anchor; nearest-anchor cells are contiguous on the genome.
+        for (PoolPoint point : points) {
+            Integer nearest = nearestAnchor(anchors, point.key.pos0);
+            if (nearest == null || Math.abs((long) point.key.pos0 - nearest) > radius) {
+                throw new IllegalStateException("Endpoint outside selected peak radius");
+            }
+            anchors.get(nearest).add(point);
+        }
+        return new ArrayList<List<PoolPoint>>(anchors.values());
+    }
+
+    private static Integer nearestAnchor(TreeMap<Integer, List<PoolPoint>> anchors, int pos) {
+        Integer left = anchors.floorKey(pos);
+        Integer right = anchors.ceilingKey(pos);
+        if (left == null) return right;
+        if (right == null) return left;
+        return (long) pos - left <= (long) right - pos ? left : right;
     }
 
     private static int chooseRepresentative(

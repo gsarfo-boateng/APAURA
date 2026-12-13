@@ -559,6 +559,12 @@ public final class RbpEnrichment {
             int backgroundHits,
             int backgroundSize
     ) {
+        // A constant motif-presence indicator has no enrichment contrast.
+        // Haldane correction alone would fabricate an odds ratio for unequal sizes.
+        if ((foregroundHits == 0 && backgroundHits == 0)
+                || (foregroundHits == foregroundSize && backgroundHits == backgroundSize)) {
+            return 1.0;
+        }
         return ((foregroundHits + 0.5)
                 * (backgroundSize - backgroundHits + 0.5))
                 / ((foregroundSize - foregroundHits + 0.5)

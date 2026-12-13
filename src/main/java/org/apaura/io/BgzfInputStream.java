@@ -4,7 +4,9 @@ import java.io.BufferedInputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
+import java.util.Arrays;
 import java.util.zip.Inflater;
 
 /**
@@ -47,8 +49,8 @@ public final class BgzfInputStream extends InputStream {
         int outputOffset = offset;
 
         while (remaining > 0) {
-            if (blockOffset >= uncompressedBlock.length && !readNextBlock()) {
-                return totalRead == 0 ? -1 : totalRead;
+            while (blockOffset >= uncompressedBlock.length) {
+                if (!readNextBlock()) return totalRead == 0 ? -1 : totalRead;
             }
 
             int count = Math.min(
@@ -88,8 +90,8 @@ public final class BgzfInputStream extends InputStream {
         byte[] fixedHeader = new byte[8];
         readFully(input, fixedHeader, 0, fixedHeader.length);
         int flags = fixedHeader[1] & 0xFF;
-        if ((flags & 4) == 0) {
-            throw new IOException("GZIP stream lacks BGZF extra field");
+        if ((fixedHeader[0] & 0xFF) != 8 || flags != 4) {
+            throw new IOException("Invalid BGZF compression method or flags");
         }
 
         byte[] extraLengthBytes = new byte[2];
@@ -113,23 +115,21 @@ public final class BgzfInputStream extends InputStream {
         byte[] remainingBlock = new byte[remainingSize];
         readFully(input, remainingBlock, 0, remainingSize);
         int compressedLength = remainingSize - 8;
-        int expectedUncompressedSize = (int) unsigned32(
-                remainingBlock,
-                compressedLength + 4
-        );
-
-        if (expectedUncompressedSize == 0) {
-            uncompressedBlock = new byte[0];
-            blockOffset = 0;
-            eof = true;
-            return false;
+        long declaredSize = unsigned32(remainingBlock, compressedLength + 4);
+        if (declaredSize > 65536L) {
+            throw new IOException("Invalid BGZF ISIZE: " + declaredSize);
         }
-
-        uncompressedBlock = inflate(
-                remainingBlock,
-                compressedLength,
-                expectedUncompressedSize
-        );
+        int expectedUncompressedSize = (int) declaredSize;
+        byte[] decoded = inflate(remainingBlock, compressedLength,
+                expectedUncompressedSize);
+        CRC32 crc = new CRC32();
+        crc.update(decoded);
+        if (crc.getValue() != unsigned32(remainingBlock, compressedLength)) {
+            throw new IOException("BGZF CRC32 mismatch");
+        }
+        // Empty members are valid, including the standard BGZF EOF marker.
+        // Continue reading until physical EOF; callers skip empty payloads.
+        uncompressedBlock = decoded;
         blockOffset = 0;
         return true;
     }
@@ -158,19 +158,25 @@ public final class BgzfInputStream extends InputStream {
     ) throws IOException {
         Inflater inflater = new Inflater(true);
         inflater.setInput(compressed, 0, compressedLength);
-        byte[] output = new byte[expectedSize];
+        // One spare byte detects output exceeding ISIZE and allows an empty
+        // member to complete its deflate stream without a zero-size buffer.
+        byte[] output = new byte[expectedSize + 1];
 
         try {
-            int actualSize = inflater.inflate(output);
-            if (actualSize != expectedSize || !inflater.finished()) {
-                throw new IOException(
-                        "BGZF inflate size mismatch: expected "
-                                + expectedSize
-                                + " got "
-                                + actualSize
-                );
+            int actualSize = 0;
+            while (!inflater.finished() && actualSize < output.length) {
+                int n = inflater.inflate(output, actualSize, output.length - actualSize);
+                actualSize += n;
+                if (n == 0 && !inflater.finished()) {
+                    throw new IOException("Incomplete or stalled BGZF deflate stream");
+                }
             }
-            return output;
+            if (actualSize != expectedSize || !inflater.finished()
+                    || inflater.getRemaining() != 0) {
+                throw new IOException("BGZF inflate size or stream mismatch: expected "
+                        + expectedSize + " got " + actualSize);
+            }
+            return Arrays.copyOf(output, expectedSize);
         } catch (DataFormatException exception) {
             throw new IOException("Corrupt BGZF block", exception);
         } finally {

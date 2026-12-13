@@ -1,8 +1,5 @@
 package org.apaura.analysis;
 
-import org.apaura.io.AlignmentReader;
-import org.apaura.io.AlignmentReaderFactory;
-import org.apaura.io.AlignmentRecord;
 import org.apaura.model.Interval;
 import org.apaura.model.Sample;
 import org.apaura.model.Strand;
@@ -257,30 +254,15 @@ public final class ShortReadNovelPasCollector {
                 );
             }
 
-            try (AlignmentReader reader =
-                         AlignmentReaderFactory.open(sample.path)) {
-
-                AlignmentRecord alignment;
-
-                while ((alignment = reader.next()) != null) {
-                    if (!isUsable(
-                            alignment,
-                            minMapq,
-                            keepDuplicates
-                    )) {
-                        continue;
-                    }
-
-                    Strand transcriptStrand =
-                            transcriptStrand(
-                                    alignment,
-                                    library
-                            );
-
-                    for (Interval block : alignment.alignedBlocks) {
+            try (ShortReadFragmentReader reader = ShortReadFragmentReader.open(
+                    sample.path, minMapq, keepDuplicates, library)) {
+                ShortReadFragmentReader.Fragment fragment;
+                while ((fragment = reader.next()) != null) {
+                    Strand transcriptStrand = fragment.strand;
+                    for (Interval block : fragment.blocks) {
 
                         for (Target target : index.candidates(
-                                alignment.referenceName,
+                                fragment.chrom,
                                 block.start0,
                                 block.end0
                         )) {
@@ -624,27 +606,6 @@ public final class ShortReadNovelPasCollector {
         return best;
     }
 
-    private static boolean isUsable(
-            AlignmentRecord alignment,
-            int minMapq,
-            boolean keepDuplicates
-    ) {
-        if (alignment.isUnmapped()
-                || alignment.isSecondary()
-                || alignment.isSupplementary()
-                || alignment.isQcFail()
-                || alignment.mapq < minMapq) {
-            return false;
-        }
-
-        if (!keepDuplicates
-                && alignment.isDuplicate()) {
-            return false;
-        }
-
-        return !alignment.alignedBlocks.isEmpty();
-    }
-
     private static boolean strandMatches(
             Strand targetStrand,
             Strand transcriptStrand,
@@ -658,52 +619,4 @@ public final class ShortReadNovelPasCollector {
                 || targetStrand == transcriptStrand;
     }
 
-    private static Strand transcriptStrand(
-            AlignmentRecord alignment,
-            String mode
-    ) {
-        if (mode == null
-                || "unstranded".equalsIgnoreCase(mode)) {
-            return Strand.UNKNOWN;
-        }
-
-        Strand alignmentStrand =
-                alignment.alignmentStrand();
-
-        if (isForwardMode(mode)) {
-            return alignment.isPaired()
-                    && alignment.isSecondOfPair()
-                    ? alignmentStrand.flip()
-                    : alignmentStrand;
-        }
-
-        if (isReverseMode(mode)) {
-            return alignment.isPaired()
-                    && alignment.isSecondOfPair()
-                    ? alignmentStrand
-                    : alignmentStrand.flip();
-        }
-
-        throw new IllegalArgumentException(
-                "Unknown --library mode: "
-                        + mode
-                        + " (use unstranded, forward, or reverse)"
-        );
-    }
-
-    private static boolean isForwardMode(
-            String mode
-    ) {
-        return "forward".equalsIgnoreCase(mode)
-                || "secondstrand".equalsIgnoreCase(mode)
-                || "fr-secondstrand".equalsIgnoreCase(mode);
-    }
-
-    private static boolean isReverseMode(
-            String mode
-    ) {
-        return "reverse".equalsIgnoreCase(mode)
-                || "firststrand".equalsIgnoreCase(mode)
-                || "fr-firststrand".equalsIgnoreCase(mode);
-    }
 }

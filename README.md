@@ -37,7 +37,7 @@ APAURA supports:
 
 APAURA v0.10.1 is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**.
 
-For most users, the native executable is recommended because **Java, Maven, and GraalVM are not required**.
+For most users, the native executable is recommended because **a JVM is not required for native bulk Java commands** (the delegated `sc` engine requires Java on PATH; paired short-read processing requires samtools, and plot-region requires R and its packages).
 
 Download the appropriate file from:
 
@@ -1258,7 +1258,7 @@ apaura citation
 
 Please cite:
 
-> **Boateng-Sarfo G, E Niewold, Sigor S, Wang L. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 0.10.1, 2026.**
+> **Boateng-Sarfo G, Niewold E, Sigor S, Wang L. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 0.10.1, 2026.**
 
 A machine-readable citation is provided in:
 

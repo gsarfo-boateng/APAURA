@@ -1,6 +1,7 @@
 package org.apaura.analysis;
 
 import org.apaura.model.EndKey;
+import org.apaura.model.Sample;
 import org.apaura.model.Strand;
 
 import java.io.BufferedReader;
@@ -11,6 +12,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -28,6 +31,7 @@ public final class IsoQuantEndExtractor {
 
     public static Map<EndKey, Integer> extract(String path, String strandMode)
             throws IOException {
+        EndExtractor.validateStrandMode(strandMode);
         File correctedBed = findCorrectedBed(new File(path));
         if (correctedBed == null) {
             throw new FileNotFoundException(
@@ -90,7 +94,7 @@ public final class IsoQuantEndExtractor {
         }
 
         System.err.println(
-                "[APAURA] IsoQuant " + correctedBed.getName()
+                "[APAURA] IsoQuant " + correctedBed.getCanonicalPath()
                         + ": rows=" + rows
                         + " retained_3p_ends=" + endsRetained
                         + " unique_positions=" + counts.size()
@@ -127,40 +131,68 @@ public final class IsoQuantEndExtractor {
         }
     }
 
-    private static File findCorrectedBed(File path) {
-        if (path.isFile()) {
-            return isAppleDouble(path) ? null : path;
+    // Resolve every sample before counting any reads; reject aliases of one file.
+    public static List<Sample> resolveSamples(List<Sample> samples) throws IOException {
+        List<Sample> resolved = new ArrayList<Sample>();
+        List<File> seen = new ArrayList<File>();
+        for (Sample sample : samples) {
+            File bed = findCorrectedBed(new File(sample.path));
+            if (bed == null) {
+                throw new FileNotFoundException("Missing corrected BED for sample "
+                        + sample.name + ": " + sample.path);
+            }
+            for (File prior : seen) {
+                if (bed.equals(prior) || java.nio.file.Files.isSameFile(bed.toPath(), prior.toPath())) {
+                    throw new IOException("Duplicate resolved IsoQuant input for sample "
+                            + sample.name + ": " + bed);
+                }
+            }
+            seen.add(bed);
+            resolved.add(new Sample(sample.name, sample.condition, bed.getCanonicalPath()));
+            System.err.println("[APAURA] IsoQuant sample " + sample.name + " -> " + bed);
         }
+        return resolved;
+    }
 
+    private static File findCorrectedBed(File path) throws IOException {
+        if (path.isFile()) {
+            return isAppleDouble(path) ? null : path.getCanonicalFile();
+        }
+        List<File> matches = new ArrayList<File>();
+        collectCorrectedBeds(path, matches, new HashSet<String>());
+        if (matches.size() > 1) {
+            throw new IOException("Ambiguous IsoQuant input " + path
+                    + ": found multiple corrected_reads BED files " + matches
+                    + ". Supply the exact sample-specific BED path.");
+        }
+        return matches.isEmpty() ? null : matches.get(0);
+    }
+
+    private static void collectCorrectedBeds(File path, List<File> matches,
+            Set<String> visited) throws IOException {
+        if (!path.isDirectory() || !visited.add(path.getCanonicalPath())) {
+            return;
+        }
         File[] children = path.listFiles();
         if (children == null) {
-            return null;
+            throw new IOException("Cannot list IsoQuant directory: " + path);
         }
-
         Arrays.sort(children, Comparator.comparing(File::getName));
-
         for (File child : children) {
-            String name = child.getName();
             if (isAppleDouble(child)) {
                 continue;
             }
-            if (child.isFile()
-                    && (name.endsWith("corrected_reads.bed")
+            String name = child.getName();
+            if (child.isFile() && (name.endsWith("corrected_reads.bed")
                     || name.endsWith("corrected_reads.bed.gz"))) {
-                return child;
+                File canonical = child.getCanonicalFile();
+                if (!matches.contains(canonical)) {
+                    matches.add(canonical);
+                }
+            } else if (child.isDirectory()) {
+                collectCorrectedBeds(child, matches, visited);
             }
         }
-
-        for (File child : children) {
-            if (!child.isDirectory() || isAppleDouble(child)) {
-                continue;
-            }
-            File match = findCorrectedBed(child);
-            if (match != null) {
-                return match;
-            }
-        }
-        return null;
     }
 
     private static boolean isAppleDouble(File file) {

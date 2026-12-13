@@ -497,7 +497,7 @@ public final class DifferentialApa {
         result.ksZ = minusStrand ? -ks.z : ks.z;
         result.ksPvalue = ks.pvalue;
         result.ksMaxDiffAt0 = ks.maxDiffAt0;
-        result.ksFdr = 1.0;
+        result.ksFdr = Double.NaN;
 
         result.minFdr = 1.0;
         if (testedSites != null) {
@@ -551,21 +551,14 @@ public final class DifferentialApa {
             double fdr,
             double wpiThreshold
     ) {
-        double[] pValues = new double[genes.size()];
-        for (int index = 0; index < genes.size(); index++) {
-            pValues[index] = genes.get(index).ksPvalue;
-        }
-
-        double[] adjusted = MultipleTesting.bh(pValues);
-        for (int index = 0; index < genes.size(); index++) {
-            GeneResult gene = genes.get(index);
-            gene.ksFdr = adjusted[index];
+        for (GeneResult gene : genes) {
+            gene.ksFdr = Double.NaN;
 
             boolean observedChange =
                     Double.isFinite(gene.apd)
                     && gene.apd >= effect;
             boolean supported =
-                    gene.minFdr <= fdr || gene.ksFdr <= fdr;
+                    gene.minFdr <= fdr;
 
             gene.apaChange = supported && observedChange;
             gene.apaDirection = ApaUsageMetrics.supportedDirection(

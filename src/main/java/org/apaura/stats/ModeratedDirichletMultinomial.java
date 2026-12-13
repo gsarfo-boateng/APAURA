@@ -146,20 +146,39 @@ public final class ModeratedDirichletMultinomial {
             return new BatchResult(Double.NaN, new ArrayList<Result>());
         }
 
-        double commonPrecision = estimateCommonPrecision(usable);
-        if (!(commonPrecision > 0.0) || !Double.isFinite(commonPrecision)) {
-            if (commonOnly) {
-                return new BatchResult(Double.NaN, new ArrayList<Result>());
-            }
+        // A two-boundary event has a flat alternative-model precision
+        // profile. It must not train common precision or expression trends.
+        List<Event> informative = new ArrayList<Event>();
+        for (Event event : usable) {
+            if (hasPrecisionInformation(event)) informative.add(event);
+        }
+        double commonPrecision = informative.isEmpty()
+                ? Double.NaN : estimateCommonPrecision(informative);
+        boolean estimatedCommon = commonPrecision > 0.0 && Double.isFinite(commonPrecision);
+        // Preserve the legacy numerical fallback for informative moderated
+        // events only; it is NOT a valid estimated precision for flat events.
+        if (!estimatedCommon && !informative.isEmpty() && !commonOnly) {
             commonPrecision = 100.0;
         }
-
-        double[] precisions = estimateModeratedPrecisions(usable, commonPrecision);
+        double[] precisions = commonPrecision > 0.0 && Double.isFinite(commonPrecision)
+                ? estimateModeratedPrecisions(informative, commonPrecision)
+                : new double[informative.size()];
+        int informativeIndex = 0;
 
         List<Result> results = new ArrayList<Result>();
         for (int i = 0; i < usable.size(); i++) {
             Event event = usable.get(i);
-            double precision = precisions[i];
+            double precision;
+            if (hasPrecisionInformation(event)) {
+                precision = precisions[informativeIndex++];
+            } else if (estimatedCommon && activeFeatures(event, 0) == 1
+                    && activeFeatures(event, 1) == 1 && activeFeatures(event, -1) >= 2) {
+                // No gene-specific precision is identifiable for this event.
+                // Use the common precision estimated from informative events.
+                precision = commonPrecision;
+            } else {
+                precision = Double.NaN;
+            }
 
             /*
              * Match the calibrated DRIMSeq missingness semantics. Genewise
@@ -172,7 +191,7 @@ public final class ModeratedDirichletMultinomial {
                         event.id,
                         Double.NaN,
                         Double.NaN,
-                        Math.max(1, event.counts[0].length - 1),
+                        Math.max(0, activeFeatures(event, -1) - 1),
                         Double.NaN,
                         false
                 ));
@@ -214,6 +233,23 @@ public final class ModeratedDirichletMultinomial {
         }
 
         return new BatchResult(commonPrecision, results);
+    }
+
+    private static int activeFeatures(Event event, int group) {
+        boolean[] active = new boolean[event.counts[0].length];
+        for (int i = 0; i < event.counts.length; i++) {
+            if (group >= 0 && event.groups[i] != group) continue;
+            for (int j = 0; j < active.length; j++) active[j] |= event.counts[i][j] > 0;
+        }
+        int n = 0;
+        for (boolean value : active) if (value) n++;
+        return n;
+    }
+
+    private static boolean hasPrecisionInformation(Event event) {
+        int a = activeFeatures(event, 0);
+        int b = activeFeatures(event, 1);
+        return a > 0 && b > 0 && (a > 1 || b > 1);
     }
 
     private static boolean hasBothGroups(Event event) {
@@ -610,7 +646,9 @@ public final class ModeratedDirichletMultinomial {
         for (int j = 0; j < features; j++) {
             if (totals[j] > 0L) active.add(j);
         }
-        if (active.size() < 2) return Double.NaN;
+        if (active.isEmpty()) return Double.NaN;
+        // A zero-dimensional simplex has determinant one; no adjustment.
+        if (active.size() == 1) return 0.0;
 
         int reference = active.get(active.size() - 1);
         double propReference = proportions[reference];

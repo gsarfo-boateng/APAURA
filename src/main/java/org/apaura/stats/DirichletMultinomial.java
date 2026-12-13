@@ -107,10 +107,17 @@ public final class DirichletMultinomial {
             }
         }
 
-        // At least two active competing features are required. The reduced
-        // matrix below chooses its own active reference feature, so a zero
-        // count in the original final column does not make the event invalid.
-        if (activeCount < 2) {
+        // A nonempty group with only one observed category has its MLE on
+        // the simplex boundary. The limiting DM likelihood is exactly one
+        // (log likelihood zero), independent of the precision.
+        if (activeCount == 1) {
+            double[] boundary = new double[originalFeatures];
+            for (int j = 0; j < originalFeatures; j++) {
+                if (featureTotals[j] > 0L) boundary[j] = 1.0;
+            }
+            return new FitResult(boundary, 0.0, true, 0);
+        }
+        if (activeCount == 0) {
             return failedFit(originalFeatures);
         }
 
@@ -131,11 +138,6 @@ public final class DirichletMultinomial {
         }
 
         double[] initial = empiricalProportions(reduced);
-
-        if (reduced.length == 1) {
-            double ll = logLikelihood(reduced, initial, precision);
-            return expandFit(initial, active, originalFeatures, ll, true, 0);
-        }
 
         final int dim = activeCount - 1;
         double[] eta = new double[dim];
@@ -273,8 +275,16 @@ public final class DirichletMultinomial {
             }
         }
 
+        // Only categories observed in the samples included in this contrast
+        // contribute to the null-model dimension.
         int features = counts[0].length;
-        int df = Math.max(0, features - 1);
+        boolean[] observed = new boolean[features];
+        for (int[] row : all) {
+            for (int j = 0; j < features; j++) observed[j] |= row[j] > 0;
+        }
+        int activeFeatures = 0;
+        for (boolean present : observed) if (present) activeFeatures++;
+        int df = Math.max(0, activeFeatures - 1);
 
         if (group0.isEmpty() || group1.isEmpty() || df == 0) {
             return failedTest(precision, df);
@@ -341,7 +351,7 @@ public final class DirichletMultinomial {
 
         double sumP = 0.0;
         for (double p : proportions) {
-            if (!(p > 0.0) || !Double.isFinite(p)) {
+            if (p < 0.0 || !Double.isFinite(p)) {
                 return Double.NaN;
             }
             sumP += p;
@@ -358,6 +368,12 @@ public final class DirichletMultinomial {
             }
             ll += logGamma(precision) - logGamma(total + precision);
             for (int j = 0; j < sample.length; j++) {
+                // At alpha=0 the rising-factorial contribution is one for
+                // zero observed counts and zero for any positive count.
+                if (proportions[j] == 0.0) {
+                    if (sample[j] > 0) return Double.NEGATIVE_INFINITY;
+                    continue;
+                }
                 double alpha = precision * proportions[j];
                 ll += logGamma(sample[j] + alpha) - logGamma(alpha);
             }

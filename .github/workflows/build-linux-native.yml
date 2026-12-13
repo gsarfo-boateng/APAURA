@@ -16,10 +16,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout APAURA v0.10.1
+      - name: Checkout selected commit
         uses: actions/checkout@v6
         with:
-          ref: v0.10.1
           fetch-depth: 0
 
       - name: Set up GraalVM 21
@@ -44,7 +43,7 @@ jobs:
           echo "Native Image:"
           native-image --version
 
-          test "$(git rev-parse HEAD)" = "856fb1d785972cdaaf6e7b4e29cbc486cc1451ea"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Build APAURA native image
         run: |
@@ -69,19 +68,19 @@ jobs:
 
       - name: Prepare Linux release artifact
         run: |
-          cp target/apaura apaura-v0.10.1-linux-x86_64
-          chmod +x apaura-v0.10.1-linux-x86_64
+          cp target/apaura apaura-v0.10.1-linux-x64
+          chmod +x apaura-v0.10.1-linux-x64
 
-          sha256sum apaura-v0.10.1-linux-x86_64 \
-            > apaura-v0.10.1-linux-x86_64.sha256
+          sha256sum apaura-v0.10.1-linux-x64 \
+            > apaura-v0.10.1-linux-x64.sha256
 
-          cat apaura-v0.10.1-linux-x86_64.sha256
+          cat apaura-v0.10.1-linux-x64.sha256
 
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: apaura-v0.10.1-linux-x86_64
+          name: apaura-v0.10.1-linux-x64
           path: |
-            apaura-v0.10.1-linux-x86_64
-            apaura-v0.10.1-linux-x86_64.sha256
+            apaura-v0.10.1-linux-x64
+            apaura-v0.10.1-linux-x64.sha256
           retention-days: 7

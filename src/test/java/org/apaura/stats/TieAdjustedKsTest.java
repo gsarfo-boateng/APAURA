@@ -22,6 +22,7 @@ class TieAdjustedKsTest {
         assertEquals(1.0, result.d, 1.0E-12);
         assertEquals(1.0, result.signedD, 1.0E-12);
         assertEquals(100, result.maxDiffAt0);
-        assertTrue(result.pvalue < 0.05);
+        assertTrue(Double.isNaN(result.pvalue));
+        assertTrue(Double.isNaN(result.z));
     }
 }

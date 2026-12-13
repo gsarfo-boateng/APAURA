@@ -1,0 +1,12 @@
+{
+  "resources": {
+    "includes": [
+      {
+        "pattern": "org/apaura/sc/.*\\.jar"
+      },
+      {
+        "pattern": "org/apaura/plot/plot_region\\.R"
+      }
+    ]
+  }
+}

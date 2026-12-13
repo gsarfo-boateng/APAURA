@@ -202,6 +202,8 @@ public final class LongReadCanonicalAdapter {
                 "1-based genomic positions; start/end are analyzed PAS span, inclusive"
         );
         info.put("cluster_distance", Integer.toString(clusterDistance));
+        info.put("cluster_strategy", org.apaura.analysis.SiteClusterer.STRATEGY);
+        info.put("cluster_max_span_nt", Long.toString(2L * clusterDistance));
         info.put("cluster_representative", clusterRepresentative);
         info.put(
                 "min_gene_reads_per_condition",
@@ -261,15 +263,15 @@ public final class LongReadCanonicalAdapter {
         );
         info.put(
                 "details_gene_pvalue",
-                "tie-adjusted discrete two-sample ECDF maximum-distance test"
+                "NA; pooled ECDF maximum distance is descriptive only"
         );
         info.put(
                 "details_gene_fdr",
-                "Benjamini-Hochberg adjustment of gene-level ECDF test p-values"
+                "NA; pooled ECDF is not a gene significance test"
         );
         info.put(
                 "classification_support",
-                "gene_ks_fdr<=threshold OR minimum_site_fdr<=threshold; "
+                "minimum_site_fdr<=threshold; site-derived exploratory support only; "
                         + "mechanism calls additionally require existing mechanism effect thresholds"
         );
         info.put(
@@ -300,15 +302,15 @@ public final class LongReadCanonicalAdapter {
             );
             info.put(
                     "apa_summary_pvalue",
-                    "gene-level tie-adjusted ECDF maximum-distance test"
+                    "NA for descriptive ks; see gene_test for alternatives"
             );
             info.put(
                     "apa_summary_fdr",
-                    "BH-adjusted gene-level ECDF test p-value"
+                    "NA for descriptive ks; see gene_test for alternatives"
             );
             info.put(
                     "gene_statistical_method",
-                    "tie-aware normal approximation using pooled transcript ends"
+                    "descriptive pooled ECDF; no formal inference"
             );
             info.put(
                     "gene_replicate_aware",
@@ -316,11 +318,11 @@ public final class LongReadCanonicalAdapter {
             );
             info.put(
                     "gene_statistical_scope",
-                    "exploratory pooled gene-level distribution evidence"
+                    "descriptive pooled gene-level distribution only"
             );
             info.put(
                     "gene_test_eligibility",
-                    "at least two retained PAS and an evaluable ECDF comparison"
+                    "no formal inference for ks"
             );
             info.put(
                     "classification_support",
@@ -342,6 +344,17 @@ public final class LongReadCanonicalAdapter {
             info.put("gene_test", geneTest);
             info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau; independent of changed_mechanisms");
             info.put("changed_mechanisms_semantics", "legacy site-derived mechanism calls; not independent mechanism-level omnibus tests");
+            if ("permutation".equals(geneTest)) {
+                info.put("apa_summary_statistics_version", "4-permutation-reference");
+                info.put("apa_summary_pvalue", "replicate-label permutation of APD on equal-weight sample PAU vectors");
+                info.put("apa_summary_fdr", "BH over eligible permutation tests; dependence/calibration limitations apply");
+                info.put("gene_statistical_method", "exact when <=20000 label assignments; otherwise 9999 draws, plus-one p");
+                info.put("gene_replicate_aware", "true");
+                info.put("gene_statistical_scope", "provisional reference; requires exchangeable independent samples, not merely equal mean PAU under unequal noise");
+                info.put("gene_test_eligibility", "all selected samples have retained PAS evidence; >=2 per group; prefilter depth threshold holds for every allocation; >=2 active PAS");
+                info.put("gene_test_diagnostics", "details/gene_permutation.tsv");
+                info.put("permutation_seed", "20261213 plus stable gene ID hash");
+            }
             if ("common-dm".equals(geneTest)) {
                 info.put("apa_summary_statistics_version", "3-experimental");
                 info.put("apa_summary_pvalue", "common-precision Dirichlet-multinomial asymptotic LRT");
@@ -399,7 +412,7 @@ public final class LongReadCanonicalAdapter {
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
-        if (!threePrimeSeq && "common-dm".equals(geneTest)) {
+        if (!threePrimeSeq && ("common-dm".equals(geneTest) || "permutation".equals(geneTest))) {
             boolean tested = gene.nSites >= 2
                     && Double.isFinite(gene.compositionPvalue)
                     && Double.isFinite(gene.compositionFdr);

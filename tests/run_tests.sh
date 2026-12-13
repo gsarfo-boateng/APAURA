@@ -26,12 +26,23 @@ python3 tests/make_shortread_synthetic.py
 python3 tests/make_shortread_bam.py
 python3 tests/make_isoquant_synthetic.py
 python3 tests/make_architecture_synthetic.py
-./build.sh
+if [[ -n "${APAURA_NATIVE_EXECUTABLE:-}" ]]; then
+  test -x "$APAURA_NATIVE_EXECUTABLE"
+else
+  ./build.sh
+fi
+apaura() {
+  if [[ -n "${APAURA_NATIVE_EXECUTABLE:-}" ]]; then
+    "$APAURA_NATIVE_EXECUTABLE" "$@"
+  else
+    java -jar target/APAURA.jar "$@"
+  fi
+}
 
 rm -rf tests/out_direct tests/out_isoquant tests/out_short_sam tests/out_short_bam
 
 # Direct-RNA / true 3'-end regression test
-java -jar target/APAURA.jar run-direct \
+apaura run-direct \
   --samples examples/samples.tsv \
   --gtf examples/mini.gtf \
   --control control --case treated \
@@ -46,7 +57,7 @@ NR == 1 {
 }
 $h["gene_id"] == "GENE1" &&
 $h["apa_architecture"] == "TUTR" &&
-$h["fdr"] != "NA" && ($h["fdr"] + 0) <= 0.05 &&
+$h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"] == "shortening" &&
 $h["changed_mechanisms"] == "TUTR" &&
 $h["primary_mechanism"] == "TUTR" &&
@@ -58,6 +69,15 @@ $h["number_sites"] == "2" &&
 END {
     exit(found ? 0 : 1)
 }' tests/out_direct/apa.tsv
+python3 - <<'PYCHECK'
+import csv,math
+with open('tests/out_direct/apa.tsv') as f:
+    row=next(r for r in csv.DictReader(f,delimiter='\t') if r['gene_id']=='GENE1')
+assert math.isclose(float(row['pvalue']),1/3,abs_tol=1e-9)
+with open('tests/out_direct/details/gene_permutation.tsv') as f:
+    row=next(r for r in csv.DictReader(f,delimiter='\t') if r['gene_id']=='GENE1')
+assert row['method']=='exact' and row['permutations']=='6'
+PYCHECK
 
 # The primary mechanism must also be represented in apa_events.tsv.
 awk -F'\t' '
@@ -81,12 +101,12 @@ END {
 # Legacy-rich diagnostics are preserved under details/.
 grep -q $'0.550000\t-0.550000' tests/out_direct/details/apa.tsv
 grep -q 'ks_fdr' tests/out_direct/details/apa.tsv
-java -jar target/APAURA.jar ends --bam tests/synthetic.bam --out tests/synthetic.ends.tsv
+apaura ends --bam tests/synthetic.bam --out tests/synthetic.ends.tsv
 grep -q $'chr1\t699\t700' tests/synthetic.ends.tsv
 grep -q $'chr1\t899\t900' tests/synthetic.ends.tsv
 
 # IsoQuant corrected_reads BED should reproduce the direct-end result.
-java -jar target/APAURA.jar run-isoquant \
+apaura run-isoquant \
   --samples examples/isoquant/samples.tsv \
   --gtf examples/mini.gtf \
   --control control --case treated \
@@ -96,7 +116,7 @@ cmp tests/out_direct/apa.tsv tests/out_isoquant/apa.tsv
 cmp tests/out_direct/apa_sites.tsv tests/out_isoquant/apa_sites.tsv
 
 # Conventional short-read coverage engine: SAM
-java -jar target/APAURA.jar short-read \
+apaura short-read \
   --samples examples/shortread/samples.tsv \
   --gtf examples/shortread/mini_shortread.gtf \
   --control control --case treated \
@@ -123,7 +143,7 @@ test -s tests/out_short_sam/details/apa_sites_full.tsv
 head -1 tests/out_short_sam/details/apa_full.tsv | grep -q 'min_mechanism_fdr'
 
 # Same engine through the internal BAM parser
-java -jar target/APAURA.jar short-read \
+apaura short-read \
   --samples examples/shortread/samples_bam.tsv \
   --gtf examples/shortread/mini_shortread.gtf \
   --control control --case treated \
@@ -206,7 +226,7 @@ with open(out / "samples.tsv", "w") as fh:
     fh.write(f"T2\ttreated\t{(out / 'T2.sam').resolve()}\n")
 PYMAKE
 
-java -jar target/APAURA.jar short-read \
+apaura short-read \
   --samples tests/novel_pas_synthetic/samples.tsv \
   --gtf tests/novel_pas_synthetic/mini.gtf \
   --control control \
@@ -293,7 +313,7 @@ END {
 
 # Hierarchical APA architecture truth set: TUTR, ALE, IPA, and mixed TUTR+ALE.
 rm -rf tests/out_architecture
-java -jar target/APAURA.jar run-direct \
+apaura run-direct \
   --samples examples/architecture/samples.tsv \
   --gtf examples/architecture/architecture.gtf \
   --control control --case treated \
@@ -315,7 +335,7 @@ NR==1 {
 }
 $h["gene_id"]=="TUTR1" &&
 $h["apa_architecture"]=="TUTR" &&
-$h["fdr"] != "NA" && ($h["fdr"] + 0) <= 0.05 &&
+$h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"]=="shortening" &&
 $h["changed_mechanisms"]=="TUTR" &&
 $h["primary_mechanism"]=="TUTR" {
@@ -362,7 +382,7 @@ rm -rf tests/sc_synthetic tests/out_sc_reference tests/out_sc_compare
 mkdir -p tests/sc_synthetic
 
 # Public CLI help
-java -jar target/APAURA.jar sc --help > tests/sc_synthetic/sc_help.txt
+apaura sc --help > tests/sc_synthetic/sc_help.txt
 
 grep -q 'gtf-sites' tests/sc_synthetic/sc_help.txt
 grep -q 'import-sites' tests/sc_synthetic/sc_help.txt
@@ -372,7 +392,7 @@ grep -q 'reference' tests/sc_synthetic/sc_help.txt
 grep -q 'compare' tests/sc_synthetic/sc_help.txt
 
 for cmd in gtf-sites import-sites merge-sites quantify reference compare; do
-  java -jar target/APAURA.jar sc "$cmd" --help >/dev/null
+  apaura sc "$cmd" --help >/dev/null
 done
 
 # Small transcript annotation with two PAS per gene.
@@ -390,7 +410,7 @@ chr2	test	exon	1100	1300	.	-	.	gene_id "GENE2"; transcript_id "GENE2_TX2"; gene_
 EOF
 
 # PAS catalog plus architecture sidecars.
-java -jar target/APAURA.jar sc gtf-sites \
+apaura sc gtf-sites \
   --annotation tests/sc_synthetic/mini.gtf \
   --out tests/sc_synthetic/sites.tsv
 
@@ -412,7 +432,7 @@ read5	16	chr2	1200	60	50M	*	0	0	AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 read6	16	chr2	1100	60	50M	*	0	0	AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA	*	CB:Z:CELL2	UB:Z:UMI5	GX:Z:GENE2
 EOF
 
-java -jar target/APAURA.jar sc quantify \
+apaura sc quantify \
   --sites tests/sc_synthetic/sites.tsv \
   --alignment tests/sc_synthetic/reads.sam \
   --sample-id TEST_SAMPLE \
@@ -436,7 +456,7 @@ CELL1	TEST_SAMPLE	TestCells
 CELL2	TEST_SAMPLE	TestCells
 EOF
 
-java -jar target/APAURA.jar sc reference \
+apaura sc reference \
   --sites tests/sc_synthetic/sites.tsv \
   --counts tests/sc_synthetic/counts.tsv \
   --cells tests/sc_synthetic/cells.tsv \
@@ -464,7 +484,7 @@ TRT	ALL	GENE2_PAS1	30
 TRT	ALL	GENE2_PAS2	5
 EOF
 
-java -jar target/APAURA.jar sc compare \
+apaura sc compare \
   --sites tests/sc_synthetic/sites.tsv \
   --samples tests/sc_synthetic/samples.tsv \
   --counts tests/sc_synthetic/compare_counts.tsv \
@@ -490,7 +510,7 @@ assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35
 # RBP motif-enrichment regression test
 python3 tests/make_rbp_synthetic.py
 rm -rf tests/out_rbp
-java -jar target/APAURA.jar rbp-enrich \
+apaura rbp-enrich \
   --sites examples/rbp/apa_sites.tsv \
   --genes examples/rbp/apa.tsv \
   --fasta examples/rbp/synthetic.fa \

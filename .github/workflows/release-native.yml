@@ -175,10 +175,8 @@ jobs:
           REPO="$GITHUB_REPOSITORY"
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; uploading/replacing assets."
-            gh release upload "$TAG" release/* \
-              --repo "$REPO" \
-              --clobber
+            echo "Release $TAG already exists; refusing to overwrite immutable assets." >&2
+            exit 1
           else
             gh release create "$TAG" \
               release/* \

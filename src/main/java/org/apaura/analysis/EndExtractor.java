@@ -41,6 +41,7 @@ public final class EndExtractor {
             String strandMode,
             ProtocolSpec protocol
     ) throws IOException {
+        validateStrandMode(strandMode);
         Map<EndKey, Integer> counts = new HashMap<EndKey, Integer>();
         long alignmentsSeen = 0;
         long endsRetained = 0;
@@ -92,6 +93,9 @@ public final class EndExtractor {
                 "[APAURA] " + new File(path).getName()
                         + ": scanned=" + alignmentsSeen
                         + " protocol=" + protocol.name
+                        + " boundary=" + protocol.boundary
+                        + " preset_flip=" + protocol.flipAlignmentStrand
+                        + " strand_mode=" + strandMode
                         + " retained_3p_ends=" + endsRetained
                         + " unique_positions=" + counts.size()
         );
@@ -114,6 +118,15 @@ public final class EndExtractor {
             return false;
         }
         return alignment.mapq >= minMapq && alignment.referenceConsumed > 0;
+    }
+
+    // "auto" is a legacy alias of alignment, not automatic strand inference.
+    static void validateStrandMode(String mode) {
+        if (mode == null || "alignment".equalsIgnoreCase(mode)
+                || "auto".equalsIgnoreCase(mode) || "flip".equalsIgnoreCase(mode)
+                || "plus".equalsIgnoreCase(mode) || "minus".equalsIgnoreCase(mode)) return;
+        throw new IllegalArgumentException("Unknown --strand-mode: " + mode
+                + " (use alignment, flip, plus, or minus)");
     }
 
     private static Strand applyStrandMode(Strand strand, String strandMode) {

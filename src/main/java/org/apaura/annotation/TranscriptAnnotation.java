@@ -63,6 +63,7 @@ public final class TranscriptAnnotation {
         br.close();
         List<TranscriptModel> out = new ArrayList<TranscriptModel>();
         for (TranscriptModel t : tx.values()) if (!t.exons.isEmpty() && t.strand != Strand.UNKNOWN) out.add(t);
+        if (out.isEmpty()) throw new IOException("No usable transcript models loaded from GTF: " + path);
         System.err.println("[APAURA] loaded transcript models=" + out.size());
         return new TranscriptAnnotation(out);
     }

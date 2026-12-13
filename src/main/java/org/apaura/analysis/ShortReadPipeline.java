@@ -387,6 +387,9 @@ public final class ShortReadPipeline {
         summaryInfo.put("control", control);
         summaryInfo.put("case", caseCondition);
         summaryInfo.put("library", library);
+        summaryInfo.put("evidence_unit", "fragment");
+        summaryInfo.put("paired_end_grouping", "samtools_collate_qname");
+        summaryInfo.put("fragment_coverage", "union_of_usable_mate_aligned_blocks");
         summaryInfo.put("fdr_threshold", Double.toString(fdr));
         summaryInfo.put("min_delta_pau", Double.toString(minDeltaPau));
         summaryInfo.put("gene_test", "Bonferroni minimum replicated native event p-value; BH over emitted genes");

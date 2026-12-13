@@ -619,7 +619,7 @@ public final class ArchitectureAnalysis {
             double ipaThreshold,
             double tutrThreshold
     ) {
-        boolean supported = gene.ksFdr <= fdr || gene.minFdr <= fdr;
+        boolean supported = gene.minFdr <= fdr;
         initializeDirections(gene, metrics);
 
         List<String> activeDirections = new ArrayList<String>();

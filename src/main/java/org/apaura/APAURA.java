@@ -62,11 +62,14 @@ public final class APAURA {
             }
 
             Args args = new Args(argv, 1);
+            validateOptions(command, args);
             runCommand(command, args);
             Citation.printFooter();
 
         } catch (Exception exception) {
-            System.err.println("ERROR: " + exception.getMessage());
+            String detail = exception.getMessage();
+            System.err.println("ERROR: " + exception.getClass().getSimpleName()
+                    + (detail == null || detail.trim().isEmpty() ? " (no detail; set APAURA_DEBUG=1)" : ": " + detail));
 
             if (System.getenv("APAURA_DEBUG") != null) {
                 exception.printStackTrace();
@@ -152,6 +155,47 @@ public final class APAURA {
         throw new IllegalArgumentException(
                 "Unknown sc command: " + subcommand
         );
+    }
+
+    private static void validateOptions(String command, Args args) {
+        switch (command) {
+            case "version": case "--version": case "-v":
+            case "citation": case "--citation":
+                args.validate(command, "", "");
+                return;
+            case "ends":
+                args.validate(command,
+                        "bam min-mapq out strand-mode",
+                        "keep-duplicates");
+                return;
+            case "run-direct": case "run-isoquant":
+                args.validate(command,
+                        "annotation-slop case cluster-distance cluster-representative control fdr gene-test gtf input-format min-ale-switch min-architecture-shift min-delta-pau min-gene-reads min-internal-exon-delta min-ipa-delta min-mapq min-pau min-site-reads min-total min-tutr-shift out samples strand-mode wpi-threshold",
+                        "keep-duplicates");
+                return;
+            case "run-3seq":
+                args.validate(command,
+                        "annotation-slop case cluster-distance cluster-representative control fdr gene-test gtf input-format min-ale-switch min-architecture-shift min-delta-pau min-gene-reads min-internal-exon-delta min-ipa-delta min-mapq min-pau min-site-reads min-total min-tutr-shift out protocol samples strand-mode wpi-threshold",
+                        "keep-duplicates");
+                return;
+            case "short-read": case "run-short":
+                args.validate(command,
+                        "case control fdr gtf ipa-window library min-ale-switch min-delta-pau min-informative-replicates min-ipa-delta min-mapq min-sample-evidence min-segment-length mode novel-cluster-distance novel-min-depth novel-min-drop novel-min-replicates novel-window out pas-merge-distance samples terminal-anchor-tolerance wpi-threshold",
+                        "keep-duplicates no-ipa novel-tutr-pas write-diagnostics write-per-sample");
+                return;
+            case "rbp-enrich":
+                args.validate(command,
+                        "background-ratio downstream fasta genes min-delta-pau motif-score-frac motifs out permutations seed site-fdr sites splice-downstream splice-upstream upstream",
+                        "include-no-directional-shift");
+                return;
+            case "plot-region":
+                args.validate(command,
+                        "bin-size case control fdr flank format gene genes-file group gtf height library max-transcripts merge min-delta-pau min-ipa-delta min-mapq mode out region results rscript samples samtools width",
+                        "genomic-orientation keep-duplicates no-ipa show-overview show-replicates show-transcripts verbose");
+                return;
+            default:
+                throw new IllegalArgumentException("Unknown command: " + command);
+        }
     }
 
     private static void runCommand(String command, Args args) throws Exception {
@@ -278,7 +322,7 @@ public final class APAURA {
                 args.getDouble("min-ale-switch", 0.10),
                 args.getDouble("min-ipa-delta", 0.10),
                 args.getDouble("min-tutr-shift", 0.10),
-                args.get("gene-test", "ks")
+                args.get("gene-test", args.get("input-format", defaultInputFormat).toLowerCase(java.util.Locale.ROOT).startsWith("3seq:") ? "ks" : "permutation")
         );
     }
 
@@ -716,7 +760,7 @@ public final class APAURA {
                 "Options:",
                 "  --control NAME            control condition [control]",
                 "  --case NAME               case condition [treated]",
-                "  --cluster-distance INT    PAS clustering distance [20]",
+                "  --cluster-distance INT    PAS peak radius (nt; max span 2x radius) [20]",
                 "  --cluster-representative mode|median [mode]",
                 "  --min-gene-reads INT      pooled reads per condition [10]",
                 "  --min-site-reads INT      pooled PAS reads [5]",
@@ -728,7 +772,8 @@ public final class APAURA {
                 "  --min-delta-pau FLOAT     PAS/branch usage effect threshold [0.10]",
                 "  --min-ale-switch FLOAT    minimum ALE branch-distribution switch [0.10]",
                 "  --fdr FLOAT               FDR threshold [0.05]",
-                "  --gene-test ks|common-dm   gene test [ks; pooled exploratory]",
+                "  --gene-test permutation|ks|common-dm [permutation; provisional]",
+                 "                             ks: descriptive only; no gene p/FDR",
                 "                             common-dm: experimental replicate-aware LRT",
                 "  --wpi-threshold FLOAT     shortening/lengthening threshold [0.10]",
                 "  --min-internal-exon-delta FLOAT [0.10]",
@@ -850,7 +895,7 @@ public final class APAURA {
                 "Options:",
                 "  --control NAME            control condition [control]",
                 "  --case NAME               case condition [treated]",
-                "  --cluster-distance INT    PAS clustering distance [20]",
+                "  --cluster-distance INT    PAS peak radius (nt; max span 2x radius) [20]",
                 "  --cluster-representative mode|median [mode]",
                 "  --min-gene-reads INT      pooled reads per condition [10]",
                 "  --min-site-reads INT      pooled PAS reads [5]",
@@ -868,7 +913,10 @@ public final class APAURA {
                 "  --min-tutr-shift FLOAT    TUTR shift threshold [0.10]",
                 "",
                 "Note:",
-                "  This first implementation adds protocol-aware endpoint geometry.",
+                "  Except quantseq-rev, named presets currently share generic endpoint geometry.",
+                "  Verify library chemistry and read orientation; --strand-mode flip changes",
+                "  the strand and generic endpoint, but not the quantseq-rev physical 5-prime end.",
+                "  Priming recommendations are advisory; they do not enable filtering.",
                 "  Protocol-specific UMI parsing and FASTA-based internal-priming",
                 "  filtering will be added separately.",
                 "",
