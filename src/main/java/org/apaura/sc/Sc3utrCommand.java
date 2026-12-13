@@ -42,6 +42,10 @@ public final class Sc3utrCommand {
     }
 
     public static void runCore(String[] args) throws Exception {
+        if (sourceBackend()) {
+            runSource("io.sc3utr.Main", args, "Single-cell core");
+            return;
+        }
         MaterializedJar core = materializeJar(
                 CORE_RESOURCE,
                 CORE_FILE,
@@ -167,6 +171,11 @@ public final class Sc3utrCommand {
     }
 
     private static void runArchitecture(String[] args) throws Exception {
+        if (sourceBackend()) {
+            runSource("io.sc3utr.architecture.ArchitectureMain", args,
+                    "APA architecture annotation");
+            return;
+        }
         MaterializedJar architecture = materializeJar(
                 ARCH_RESOURCE,
                 ARCH_FILE,
@@ -185,6 +194,42 @@ public final class Sc3utrCommand {
         } finally {
             architecture.close();
         }
+    }
+
+    // Opt-in audit backend: preserve child-JVM isolation, including System.exit.
+    // Embedded engines remain the default until source integration is validated.
+    private static boolean sourceBackend() {
+        String backend = System.getenv("APAURA_SC_BACKEND");
+        if (backend == null || backend.isEmpty() || "embedded".equals(backend)) {
+            return false;
+        }
+        if (!"source".equals(backend)) {
+            throw new IllegalArgumentException("APAURA_SC_BACKEND must be embedded or source");
+        }
+        return true;
+    }
+
+    private static void runSource(String main, String[] args, String name)
+            throws Exception {
+        if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
+            throw new IllegalStateException("Source audit backend requires the APAURA JVM JAR");
+        }
+        java.security.CodeSource code = Sc3utrCommand.class.getProtectionDomain().getCodeSource();
+        if (code == null || code.getLocation() == null) {
+            throw new IllegalStateException("Cannot locate APAURA JVM classes");
+        }
+        File classpath = new File(code.getLocation().toURI());
+        if (!classpath.exists()) {
+            throw new IllegalStateException("Cannot locate APAURA JVM classes: " + classpath);
+        }
+        List<String> command = new ArrayList<String>();
+        command.add(javaExecutable());
+        command.add("-cp");
+        command.add(classpath.getAbsolutePath());
+        command.add(main);
+        command.addAll(Arrays.asList(args));
+        System.err.println("[APAURA] sc backend=source engine=" + main);
+        runProcess(command, name);
     }
 
     private static void runProcess(List<String> command, String name)
