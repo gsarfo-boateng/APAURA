@@ -56,6 +56,7 @@ public final class QuantifyCommand {
         }else jobs.add(new String[]{a.require("--sample-id"),a.require("--alignment")});
         Map<K,Long> counts=new HashMap<>();Set<String> mol=dedup?new HashSet<>():null;
         long reads=0,assigned=0,dups=0,missing=0,missingGene=0,outside=0,ambiguous=0,genomic=0,clean=0,intergenic=0,rejected=0,unknown=0;
+        long secondary=0,supplementary=0,ambiguousGene=0;
         for(String[] job:jobs){
             try(AlignmentInput input=open(Paths.get(job[1]),a.get("--samtools","samtools"))){
                 BufferedReader br=input.reader;
@@ -63,7 +64,11 @@ public final class QuantifyCommand {
                 while((l=br.readLine())!=null){
                     if(l.trim().isEmpty()||l.charAt(0)=='@')continue;
                     reads++;String[] f=l.split("\t",-1);if(f.length<11)continue;
-                    int flag=Integer.parseInt(f[1]);if((flag&4)!=0||Integer.parseInt(f[4])<mq)continue;
+                    int flag=Integer.parseInt(f[1]);
+                    if((flag&4)!=0)continue;
+                    if((flag&256)!=0){secondary++;continue;}
+                    if((flag&2048)!=0){supplementary++;continue;}
+                    if(Integer.parseInt(f[4])<mq)continue;
                     Map<String,String> tags=tags(f);
                     String bc=bt.equalsIgnoreCase("NONE")?"ALL":tags.get(bt),umi=ut.equalsIgnoreCase("NONE")?f[0]:tags.get(ut);
                     if(bc==null||umi==null){missing++;continue;}
@@ -76,7 +81,11 @@ public final class QuantifyCommand {
                     }
                     PolyASite near=null;long best=Long.MAX_VALUE;boolean tie=false;
                     if(gene!=null){
-                        gene=firstGene(gene);GeneSites gs=aliases.get(gene);
+                        GeneSites gs;
+                        if(gene.indexOf(';')>=0||gene.indexOf(',')>=0){
+                            gs=resolveGeneList(gene,aliases);
+                            if(gs==null){ambiguousGene++;continue;}
+                        }else gs=aliases.get(gene);
                         if(gs!=null&&gs.chrom().equals(chrom)){
                             clean++;Assignment as=assignWithinGene(gs,pos,end,flag,mode,win);
                             near=as.site;best=as.distance;tie=as.ambiguous;
@@ -102,12 +111,13 @@ public final class QuantifyCommand {
         BufferedWriter bw=Files.newBufferedWriter(out);
         try{bw.write("sample_id\tbarcode\tsite_id\tcount");bw.newLine();for(K k:ks){bw.write(k.sample+"\t"+k.barcode+"\t"+k.site+"\t"+counts.get(k));bw.newLine();}}finally{bw.close();}
         System.out.printf(Locale.ROOT,"sc3UTR quantify complete.%nReads: %d%nAssigned molecules: %d%nDuplicates: %d%nMissing barcode/UMI: %d%nMissing gene tag: %d%nClean tagged-gene reads: %d%nXF intergenic reads: %d%nXF rejected ambiguous/intronic/antisense reads: %d%nTagged genes not in PAS catalog: %d%nGenomic PAS assignments: %d%nAmbiguous PAS assignments: %d%nOutside catalog/window: %d%nOutput: %s%n",reads,assigned,dups,missing,missingGene,clean,intergenic,rejected,unknown,genomic,ambiguous,outside,out.toAbsolutePath());
+        System.out.printf(Locale.ROOT,"Secondary alignments excluded: %d%nSupplementary alignments excluded: %d%nAmbiguous multi-gene tags rejected: %d%n",secondary,supplementary,ambiguousGene);
     }
     private static XfGene parseBdXf(String raw){
         if(raw==null||raw.trim().isEmpty())return new XfGene(null,true,false,false);
         String s=raw.trim();if(s.equals("__intergenic"))return new XfGene(null,true,true,false);
         if(s.startsWith("__")||s.startsWith("_*")||s.indexOf('[')>=0||s.indexOf(']')>=0)return new XfGene(null,false,false,true);
-        return new XfGene(firstGene(s),false,false,false);
+        return new XfGene(s,false,false,false);
     }
     private static Map<String,GeneSites> buildGeneAliasIndex(Collection<GeneSites> genes){
         Map<String,GeneSites> m=new HashMap<>();Set<String> bad=new HashSet<>();
@@ -169,7 +179,17 @@ public final class QuantifyCommand {
         return new AlignmentInput(new BufferedReader(new InputStreamReader(pr.getInputStream())),pr,p);
     }
     private static Map<String,String> tags(String[] f){Map<String,String> m=new HashMap<>();for(int i=11;i<f.length;i++){String[] x=f[i].split(":",3);if(x.length==3)m.put(x[0],x[2]);}return m;}
-    private static String firstGene(String g){if(g.contains(";"))return g.split(";",2)[0];if(g.contains(","))return g.split(",",2)[0];return g;}
+    // Multiple tokens may denote aliases of one gene, but never choose the first of conflicting genes.
+    private static GeneSites resolveGeneList(String raw,Map<String,GeneSites> aliases){
+        GeneSites resolved=null;
+        for(String token:raw.split("[;,]",-1)){
+            GeneSites candidate=aliases.get(token.trim());
+            if(candidate==null)return null;
+            if(resolved!=null&&!resolved.geneId().equals(candidate.geneId()))return null;
+            resolved=candidate;
+        }
+        return resolved;
+    }
     private static long end(long p,String c){long len=0,num=0;for(char x:c.toCharArray()){if(Character.isDigit(x)){num=num*10+x-'0';continue;}if("MDN=X".indexOf(x)>=0)len+=num;num=0;}return len==0?p:p+len-1;}
     private static int idx(String[] h,String n){for(int i=0;i<h.length;i++)if(h[i].equals(n))return i;throw new IllegalArgumentException("Manifest missing "+n);}
 }
