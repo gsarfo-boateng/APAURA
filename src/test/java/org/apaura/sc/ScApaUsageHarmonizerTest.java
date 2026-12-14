@@ -212,8 +212,12 @@ class ScApaUsageHarmonizerTest {
         Table canonical = firstDataRow(out.resolve("apa.tsv"));
         assertEquals("T::CD4", canonical.s("group"));
         assertEquals("G1", canonical.s("gene_id"));
-        assertEquals("TUTR", canonical.s("primary_mechanism"));
-        assertEquals("lengthening", canonical.s("apa_direction"));
+        // This input deliberately contains a significant legacy Welch p-value
+        // and no eligible distribution test: it must not yield a formal call.
+        assertEquals("none", canonical.s("primary_mechanism"));
+        assertEquals("not_tested", canonical.s("apa_direction"));
+        assertEquals("no", row.s("formal_support"));
+        assertEquals("NA", canonical.s("fdr"));
 
         Table site = firstDataRow(out.resolve("apa_sites.tsv"));
         assertEquals("T::CD4", site.s("group"));

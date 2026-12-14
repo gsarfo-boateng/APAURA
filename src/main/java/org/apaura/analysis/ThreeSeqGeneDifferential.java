@@ -37,6 +37,8 @@ public final class ThreeSeqGeneDifferential {
         public int caseReplicates;
         public double pvalue = Double.NaN;
         public double fdr = Double.NaN;
+        public double logPvalue = Double.NaN;
+        public double logFdr = Double.NaN;
         public boolean converged = false;
         public String status = "not_tested";
 
@@ -185,6 +187,7 @@ public final class ThreeSeqGeneDifferential {
 
             result.converged = dm.converged;
             result.pvalue = dm.pvalue;
+            result.logPvalue = dm.logPvalue;
 
             if (!dm.converged || !Double.isFinite(dm.pvalue)) {
                 result.status = "dm_not_converged";
@@ -198,12 +201,13 @@ public final class ThreeSeqGeneDifferential {
         if (!finite.isEmpty()) {
             double[] pvalues = new double[finite.size()];
             for (int index = 0; index < finite.size(); index++) {
-                pvalues[index] = finite.get(index).pvalue;
+                pvalues[index] = finite.get(index).logPvalue;
             }
 
-            double[] adjusted = MultipleTesting.bh(pvalues);
+            double[] adjusted = MultipleTesting.bhLog(pvalues);
             for (int index = 0; index < finite.size(); index++) {
-                finite.get(index).fdr = adjusted[index];
+                finite.get(index).logFdr = adjusted[index];
+                finite.get(index).fdr = Math.exp(adjusted[index]);
             }
         }
 
@@ -271,7 +275,7 @@ public final class ThreeSeqGeneDifferential {
                 new BufferedWriter(new FileWriter(file)))) {
             writer.println(
                     "gene_id\tn_sites\tn_control_evaluable\tn_case_evaluable\t"
-                            + "pvalue\tfdr\tconverged\tcommon_precision\tstatus"
+                            + "pvalue\tfdr\tconverged\tcommon_precision\tstatus\tlog_pvalue\tlog_fdr"
             );
 
             for (GeneResult result : batch.genes.values()) {
@@ -285,6 +289,8 @@ public final class ThreeSeqGeneDifferential {
                                 + "\t" + result.converged
                                 + "\t" + fmt(batch.commonPrecision)
                                 + "\t" + result.status
+                                + "\t" + fmt(result.logPvalue)
+                                + "\t" + fmt(result.logFdr)
                 );
             }
         }

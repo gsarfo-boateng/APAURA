@@ -14,6 +14,7 @@ public final class BetaBinomial {
 
     public static final class TestResult {
         public final double pvalue;
+        public final double logPvalue;
         public final double rho;
         public final double p0;
         public final double p1;
@@ -29,6 +30,7 @@ public final class BetaBinomial {
                 double alternativeLogLikelihood
         ) {
             this.pvalue = pValue;
+            this.logPvalue = DirichletMultinomial.logChiSquareSurvival(Math.max(0.0,2.0*(alternativeLogLikelihood-nullLogLikelihood)),1);
             this.rho = dispersion;
             this.p0 = controlProbability;
             this.p1 = caseProbability;

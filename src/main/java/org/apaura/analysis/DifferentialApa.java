@@ -35,6 +35,8 @@ public final class DifferentialApa {
         public int caseReplicates;
         public double p = Double.NaN;
         public double q = Double.NaN;
+        public double logP = Double.NaN;
+        public double logQ = Double.NaN;
         public double rho = Double.NaN;
         public String method = "not_tested";
         public String status = "insufficient_evidence";
@@ -77,6 +79,10 @@ public final class DifferentialApa {
         public double compositionPvalue = Double.NaN;
         public double compositionFdr = Double.NaN;
         public String compositionMethod = "not_tested";
+        public boolean independentMechanismInference;
+        public final Map<String,Double> mechanismPvalues = new LinkedHashMap<>();
+        public final Map<String,Double> mechanismFdrs = new LinkedHashMap<>();
+        public final Map<String,String> mechanismStatuses = new LinkedHashMap<>();
         public double minFdr;
         /** Minimum site FDR among sites that belong to the resolved TUTR mechanism. */
         public double tutrMinFdr = 1.0;
@@ -315,6 +321,7 @@ public final class DifferentialApa {
                 groups
         );
         result.p = test.pvalue;
+        result.logP = test.logPvalue;
         result.rho = test.rho;
         result.method = "beta-binomial-LRT";
         result.status = "ok";
@@ -376,7 +383,7 @@ public final class DifferentialApa {
             double p = results.get(index).p;
             if (Double.isFinite(p)) {
                 testedIndices.add(index);
-                testedPValues.add(p);
+                testedPValues.add(Double.isFinite(results.get(index).logP) ? results.get(index).logP : Math.log(p));
             }
         }
 
@@ -389,9 +396,12 @@ public final class DifferentialApa {
             pValues[index] = testedPValues.get(index);
         }
 
-        double[] adjusted = MultipleTesting.bh(pValues);
+        double[] adjusted = MultipleTesting.bhLog(pValues);
         for (int index = 0; index < testedIndices.size(); index++) {
-            results.get(testedIndices.get(index)).q = adjusted[index];
+            SiteResult tested = results.get(testedIndices.get(index));
+            tested.logP = pValues[index];
+            tested.logQ = adjusted[index];
+            tested.q = Math.exp(adjusted[index]);
         }
     }
 

@@ -174,12 +174,9 @@ final class ScCanonicalOutputAdapter {
             // A one-to-one ALE PAS/family mapping makes PAS redistribution
             // equivalent to terminal-family redistribution. Otherwise the
             // full gene distribution is not a mechanism-specific test.
-            // Two competing PAS in one terminal exon: WPI is equivalent to
-            // the one-dimensional usage contrast. Multi-PAS TUTR requires a
-            // distribution test, which also detects WPI-cancelling changes.
-            boolean twoSiteTutr = tutr && "2".equals(genes.get(row, "n_sites"));
-            Evidence evidence = twoSiteTutr ? selectEvidence(genes, row)
-                    : distributionEvidence(genes, row);
+            // One distribution hypothesis for every eligible gene, regardless of
+            // architecture. Welch is not a second source of formal support.
+            Evidence evidence = distributionEvidence(genes,row);
             Evidence eventEvidence = evidence;
             boolean observed = parse(genes.get(row, "apd")) >= minTvd;
             boolean mechanismChanged = !"none".equals(mechanism)
@@ -347,10 +344,11 @@ final class ScCanonicalOutputAdapter {
                 "effect_size",
                 "APD_total_variation_distance_from_existing_apaura_usage"
         );
+        info.put("statistical_validation", "PROVISIONAL: exchangeability required; interaction/context tests remain uncalibrated");
         info.put(
                 "canonical_pvalue_fdr",
-                "two-PAS resolved TUTR: replicated WELCH_T_SAMPLE_UTR_INDEX; "
-                        + "multi-PAS TUTR and other gene architectures: replicated SAMPLE_LABEL_PERMUTATION_JS; "
+                "all eligible genes: replicated SAMPLE_LABEL_PERMUTATION_JS with BY within group; "
+                        + "Welch directional statistics are diagnostic only; "
                         + "TUTR and one-to-one ALE events use the corresponding gene test; otherwise NA; "
                         + "no minimum-q selection, no pooled fallback, no patient blocking"
         );
@@ -470,21 +468,6 @@ final class ScCanonicalOutputAdapter {
             return Evidence.na();
         }
         return Evidence.of(t.get(row, "distribution_pvalue"), t.get(row, "distribution_qvalue"));
-    }
-
-    private static Evidence selectEvidence(
-            Table table,
-            String[] row
-    ) {
-        if (!"REPLICATED_DIFFERENTIAL".equals(
-                table.get(row, "analysis_mode"))) {
-            return Evidence.na();
-        }
-
-        if (!"WELCH_T_SAMPLE_UTR_INDEX".equals(table.get(row, "primary_test"))) {
-            return Evidence.na();
-        }
-        return Evidence.of(table.get(row, "primary_pvalue"), table.get(row, "primary_qvalue"));
     }
 
     private static Map<String, Span> spans(Table sites) {

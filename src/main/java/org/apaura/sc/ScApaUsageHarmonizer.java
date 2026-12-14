@@ -175,16 +175,9 @@ final class ScApaUsageHarmonizer {
 
                 boolean replicated =
                         "REPLICATED_DIFFERENTIAL".equals(analysisMode);
-                boolean directionalSupport = replicated
-                        && finiteAtMost(primaryQ, fdr);
-                boolean distributionSupport = replicated
-                        && geneSites.size() > 2
-                        && "SAMPLE_LABEL_PERMUTATION_JS".equals(
-                                distributionTest
-                        )
+                boolean formalSupport = replicated
+                        && "SAMPLE_LABEL_PERMUTATION_JS".equals(distributionTest)
                         && finiteAtMost(distributionQ, fdr);
-                boolean formalSupport =
-                        directionalSupport || distributionSupport;
                 boolean observedChange = Double.isFinite(summary.apd)
                         && summary.apd >= minTvd;
                 boolean apaChange = formalSupport && observedChange;
@@ -206,6 +199,12 @@ final class ScApaUsageHarmonizer {
                         primaryTest,
                         formalSupport
                 );
+                if (replicated && "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED".equals(distributionTest))
+                    evidenceStatus="limited_permutation_resolution";
+                else if (replicated && "SAMPLE_LABEL_PERMUTATION_JS_INELIGIBLE_COVERAGE".equals(distributionTest))
+                    evidenceStatus="label_sensitive_coverage";
+                else if (replicated && !"SAMPLE_LABEL_PERMUTATION_JS".equals(distributionTest))
+                    evidenceStatus="no_eligible_distribution_test";
                 String apaClassification = classification(
                         apaChange,
                         apaDirection,

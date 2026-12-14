@@ -50,6 +50,7 @@ public final class DirichletMultinomial {
         public final double likelihoodRatio;
         public final int degreesOfFreedom;
         public final double pvalue;
+        public final double logPvalue;
         public final boolean converged;
 
         TestResult(
@@ -67,6 +68,7 @@ public final class DirichletMultinomial {
             this.likelihoodRatio = likelihoodRatio;
             this.degreesOfFreedom = degreesOfFreedom;
             this.pvalue = pvalue;
+            this.logPvalue = logChiSquareSurvival(likelihoodRatio, degreesOfFreedom);
             this.converged = converged;
         }
     }
@@ -744,22 +746,31 @@ public final class DirichletMultinomial {
         if (statistic == 0.0) {
             return 1.0;
         }
-        return regularizedGammaQ(0.5 * df, 0.5 * statistic);
+        return Math.exp(logChiSquareSurvival(statistic, df));
     }
 
     /**
      * Regularized upper incomplete gamma Q(a,x).
      */
     static double regularizedGammaQ(double a, double x) {
+        return Math.exp(logRegularizedGammaQ(a, x));
+    }
+
+    public static double logChiSquareSurvival(double statistic, int df) {
+        if(statistic<0 || df<=0 || !Double.isFinite(statistic))return Double.NaN;
+        return logRegularizedGammaQ(0.5*df,0.5*statistic);
+    }
+
+    private static double logRegularizedGammaQ(double a, double x) {
         if (!(a > 0.0) || x < 0.0 || Double.isNaN(x)) {
             return Double.NaN;
         }
         if (x == 0.0) {
-            return 1.0;
+            return 0.0;
         }
 
         if (x < a + 1.0) {
-            return clamp01(1.0 - regularizedGammaPSeries(a, x));
+            return Math.log1p(-regularizedGammaPSeries(a, x));
         }
 
         final double tiny = 1.0E-300;
@@ -797,10 +808,7 @@ public final class DirichletMultinomial {
             }
         }
 
-        double front = Math.exp(
-                -x + a * Math.log(x) - logGamma(a)
-        );
-        return clamp01(front * h);
+        return h>0 && Double.isFinite(h) ? Math.min(0.0,-x+a*Math.log(x)-logGamma(a)+Math.log(h)) : Double.NaN;
     }
 
     private static double regularizedGammaPSeries(double a, double x) {

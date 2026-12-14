@@ -1301,3 +1301,7 @@ See [statistical reporting and limitations](docs/statistical-reporting.md) and
 [experimental common DM](docs/experimental-common-dm.md).
 
 Local review candidate: see [FINAL_REVIEW_LIMITATIONS.md](docs/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration and licensing remain open.
+
+### Local statistical-review candidate (not a validated release)
+
+The optional `--gene-test dm-permutation` reference route for direct RNA, IsoQuant and 3'-end sequencing uses label-blind pooled DM scores and sample-label permutations with separate gene, site and mechanism BY families. It requires exchangeable independent biological samples and has limited small-cohort resolution. It does not replace or certify the historical moderated DM LRT. Single-cell source comparison now uses a single JS distribution family; Welch and within-sample context/interaction contrasts are diagnostic only. See [statistical review limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md) before interpreting any p-values or FDRs. Short-read pseudo-count calibration and complete biological validation remain open.

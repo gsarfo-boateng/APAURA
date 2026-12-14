@@ -307,9 +307,13 @@ public final class StatMath {
     }
 
     public static boolean jsPermutationResolutionLimited(int a, int b, double alpha) {
-        if (a < 2 || b < 2) return true;
+        return jsPermutationResolutionLimited(a,b,alpha,999);
+    }
+
+    public static boolean jsPermutationResolutionLimited(int a, int b, double alpha, int draws) {
+        if (a < 2 || b < 2 || draws<1) return true;
         long c = permutationCombinations(a,b);
-        return c <= EXACT_PERMUTATION_LIMIT && (a == b ? 2.0 : 1.0) / c > alpha;
+        return c <= EXACT_PERMUTATION_LIMIT ? (a == b ? 2.0 : 1.0) / c > alpha : 1.0/(draws+1.0)>alpha;
     }
 
     private static boolean nextCombination(int[] x, int n) {

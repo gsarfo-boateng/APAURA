@@ -88,6 +88,8 @@ public final class ComparisonEngine {
         List<Double> treatedIndices = new ArrayList<>();
         List<double[]> controlDistributions = new ArrayList<>();
         List<double[]> treatedDistributions = new ArrayList<>();
+        List<Long> selectedDepths = new ArrayList<>();
+        boolean completeSampleEvidence = true;
         long[] pooledControl = new long[gene.nSites()];
         long[] pooledTreated = new long[gene.nSites()];
 
@@ -97,6 +99,8 @@ public final class ComparisonEngine {
             if (!sample.condition().equals(control) && !sample.condition().equals(treated)) continue;
             Map<String, Long> sc = counts.getOrDefault(new Key(sample.sampleId(), group, gene.geneId()), Collections.emptyMap());
             long total = total(sc);
+            selectedDepths.add(total);
+            completeSampleEvidence &= total > 0 && total >= minSampleCount;
             boolean isControl = sample.condition().equals(control);
             if (isControl) r.controlTotal += total; else r.treatedTotal += total;
 
@@ -149,17 +153,26 @@ public final class ComparisonEngine {
         if (tDom >= 0) r.treatedDominantSite = gene.orderedSites().get(tDom).siteId();
         r.dominantSiteSwitch = cDom >= 0 && tDom >= 0 && cDom != tDom;
 
-        if (gene.nSites() == 2) {
-            r.distributionPvalue = StatMath.fisherExactTwoSided(controlProx, controlDist, treatedProx, treatedDist);
-            r.distributionTest = "FISHER_POOLED_DESCRIPTIVE";
-        } else if (replicated) {
+        // One predeclared distribution test for every replicated gene, including
+        // two-PAS genes. Welch remains a directional diagnostic only.
+        Collections.sort(selectedDepths);
+        long minPossibleDepth = 0;
+        for (int i=0;i<Math.min(controlIndices.size(),treatedIndices.size());i++)
+            minPossibleDepth = Math.addExact(minPossibleDepth,selectedDepths.get(i));
+        if (replicated && completeSampleEvidence && minPossibleDepth >= minConditionCount) {
             long seed = 0x5C3A7L ^ gene.geneId().hashCode() ^ ((long) group.hashCode() << 32);
             r.distributionPvalue = StatMath.permutationJsPvalue(
                     controlDistributions, treatedDistributions, distributionPermutations, seed);
             r.distributionTest = StatMath.jsPermutationResolutionLimited(
-                    controlDistributions.size(), treatedDistributions.size(), fdr)
+                    controlDistributions.size(), treatedDistributions.size(), fdr, distributionPermutations)
                     ? "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED"
                     : "SAMPLE_LABEL_PERMUTATION_JS";
+        } else if (replicated) {
+            r.distributionTest = "SAMPLE_LABEL_PERMUTATION_JS_INELIGIBLE_COVERAGE";
+            r.distributionPvalue = Double.NaN;
+        } else if (gene.nSites() == 2) {
+            r.distributionPvalue = StatMath.fisherExactTwoSided(controlProx, controlDist, treatedProx, treatedDist);
+            r.distributionTest = "FISHER_POOLED_DESCRIPTIVE";
         } else {
             r.distributionPvalue = StatMath.chiSquare2xK(pooledControl, pooledTreated);
             r.distributionTest = "CHI_SQUARE_POOLED_DESCRIPTIVE";
@@ -172,7 +185,7 @@ public final class ComparisonEngine {
 
         if (replicated) {
             r.pvalue = StatMath.welchTTestTwoSided(controlIndices, treatedIndices);
-            r.test = "WELCH_T_SAMPLE_UTR_INDEX";
+            r.test = "WELCH_T_SAMPLE_UTR_INDEX_DIAGNOSTIC";
         } else {
             // Report an exploratory count-level p-value, but classification will use OBSERVED_* terminology.
             r.pvalue = r.distributionPvalue;
@@ -182,20 +195,20 @@ public final class ComparisonEngine {
     }
 
     private void applyFdr(List<Result> rs) {
-        Map<String, Double> shift = new LinkedHashMap<>();
-        Map<String, Double> dist = new LinkedHashMap<>();
-        for (Result r : rs) {
-            String key = r.gene.geneId();
-            if (!"REPLICATED_DIFFERENTIAL".equals(r.analysisMode) || "LOW_COVERAGE".equals(r.test)) continue;
-            if (Double.isFinite(r.pvalue)) shift.put(key, r.pvalue);
-            if (r.distributionTest.startsWith("SAMPLE_LABEL_PERMUTATION_JS")
-                    && Double.isFinite(r.distributionPvalue)) dist.put(key, r.distributionPvalue);
+        // One gene family per reported group; no union of separate BH decisions.
+        // BY is deliberately conservative under arbitrary dependence.
+        double[] p = new double[rs.size()]; Arrays.fill(p,Double.NaN);
+        for (int i=0;i<rs.size();i++) {
+            Result r=rs.get(i);
+            if ("REPLICATED_DIFFERENTIAL".equals(r.analysisMode) && !"LOW_COVERAGE".equals(r.test)
+                    && ("SAMPLE_LABEL_PERMUTATION_JS".equals(r.distributionTest)
+                    || "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED".equals(r.distributionTest)))
+                p[i]=r.distributionPvalue;
         }
-        Map<String, Double> shiftQ = StatMath.benjaminiHochberg(shift);
-        Map<String, Double> distQ = StatMath.benjaminiHochberg(dist);
-        for (Result r : rs) {
-            r.qvalue = shiftQ.getOrDefault(r.gene.geneId(), Double.NaN);
-            r.distributionQvalue = distQ.getOrDefault(r.gene.geneId(), Double.NaN);
+        double[] q = org.apaura.stats.MultipleTesting.by(p);
+        for (int i=0;i<rs.size();i++) {
+            rs.get(i).qvalue=Double.NaN;
+            rs.get(i).distributionQvalue=q[i];
         }
     }
 
@@ -206,11 +219,12 @@ public final class ComparisonEngine {
         }
 
         if (r.analysisMode.equals("REPLICATED_DIFFERENTIAL")) {
-            if (Double.isFinite(r.qvalue) && r.qvalue <= fdr && r.deltaUtrIndex >= minDelta) {
+            boolean support = "SAMPLE_LABEL_PERMUTATION_JS".equals(r.distributionTest) && Double.isFinite(r.distributionQvalue) && r.distributionQvalue <= fdr;
+            if (support && r.deltaUtrIndex >= minDelta) {
                 r.classification = "LENGTHENING";
-            } else if (Double.isFinite(r.qvalue) && r.qvalue <= fdr && r.deltaUtrIndex <= -minDelta) {
+            } else if (support && r.deltaUtrIndex <= -minDelta) {
                 r.classification = "SHORTENING";
-            } else if (r.gene.nSites() > 2 && Double.isFinite(r.distributionQvalue) && r.distributionQvalue <= fdr
+            } else if (r.gene.nSites() > 2 && support
                     && Double.isFinite(r.jsDivergence) && r.jsDivergence >= minJsd && Math.abs(r.deltaUtrIndex) < minDelta) {
                 r.classification = "COMPLEX_SWITCH";
             } else if (r.gene.nSites() > 2 && Double.isFinite(r.jsDivergence) && r.jsDivergence >= minJsd
@@ -273,14 +287,8 @@ public final class ComparisonEngine {
     }
 
     private void applyContextFdr(List<Result> results) {
-        Map<String, List<Result>> byGroup = new HashMap<>();
-        for (Result r : results) byGroup.computeIfAbsent(r.group, k -> new ArrayList<>()).add(r);
-        for (Map.Entry<String, List<Result>> e : byGroup.entrySet()) {
-            Map<String, Double> p = new LinkedHashMap<>();
-            for (Result r : e.getValue()) if (Double.isFinite(r.contextPvalue)) p.put(r.gene.geneId(), r.contextPvalue);
-            Map<String, Double> q = StatMath.benjaminiHochberg(p);
-            for (Result r : e.getValue()) r.contextQvalue = q.getOrDefault(r.gene.geneId(), Double.NaN);
-        }
+        // Uncalibrated within-sample Welch context contrasts are diagnostic.
+        for(Result r:results)r.contextQvalue=Double.NaN;
     }
 
     private void classifySpecificity(Result r) {

@@ -40,4 +40,27 @@ public final class MultipleTesting {
 
         return qValues;
     }
+
+    /** BH in natural-log space, preserving probabilities below double underflow. */
+    public static double[] bhLog(final double[] logP) {
+        java.util.List<Integer> valid = new java.util.ArrayList<Integer>();
+        for(int i=0;i<logP.length;i++) {
+            if(Double.isNaN(logP[i])) continue;
+            if(logP[i]>0 || logP[i]==Double.POSITIVE_INFINITY) throw new IllegalArgumentException("Invalid log p-value");
+            valid.add(i);
+        }
+        valid.sort((a,b)->Double.compare(logP[a],logP[b]));
+        double[] out=new double[logP.length];Arrays.fill(out,Double.NaN);
+        double running=0;
+        for(int i=valid.size()-1;i>=0;i--){int j=valid.get(i);running=Math.min(running,logP[j]+Math.log(valid.size())-Math.log(i+1.0));out[j]=running;}
+        return out;
+    }
+
+    /** Benjamini-Yekutieli: FDR control under arbitrary dependence if each input p is valid. */
+    public static double[] by(double[] p) {
+        double[] q=bh(p);int n=0;for(double x:p)if(Double.isFinite(x))n++;
+        double h=0;for(int i=1;i<=n;i++)h+=1.0/i;
+        for(int i=0;i<q.length;i++)if(Double.isFinite(q[i]))q[i]=Math.min(1.0,q[i]*h);
+        return q;
+    }
 }

@@ -151,11 +151,11 @@ public final class DirectApaPipeline {
     ) throws Exception {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
-        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest) && !"permutation".equals(geneTest)) {
-            throw new IllegalArgumentException("--gene-test must be permutation, ks (descriptive only), or common-dm");
+        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest) && !"permutation".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
+            throw new IllegalArgumentException("--gene-test must be permutation, ks (descriptive only), common-dm, or dm-permutation");
         }
-        if (threePrimeSeq && !"ks".equals(geneTest)) {
-            throw new IllegalArgumentException("--gene-test overrides are for run-direct/run-isoquant only; run-3seq retains experimental moderated DM");
+        if (threePrimeSeq && !"ks".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
+            throw new IllegalArgumentException("run-3seq accepts dm-permutation or the historical moderated DM default");
         }
         if (!threePrimeSeq && "ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
@@ -330,7 +330,18 @@ public final class DirectApaPipeline {
             );
         }
 
-writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
+        if ("dm-permutation".equals(geneTest)) {
+            if (!threePrimeSeq) {
+                ThreeSeqGeneDifferential.write(new File(detailsDirectory,"legacy_moderated_dm.tsv"),
+                        ThreeSeqGeneDifferential.test(samples,retainedSites,control,caseCondition));
+            }
+            ExchangeableBulkInference.run(samples,retainedSites,differential,filtered.geneTotals,
+                    control,caseCondition,minGeneReads,fdr,minDeltaPau,architecture,
+                    internalExonThreshold,aleThreshold,ipaThreshold,tutrThreshold,detailsDirectory);
+        } else {
+            System.err.println("[APAURA] WARNING: legacy model-based site/mechanism inference is provisional; calibration gates remain open");
+        }
+        writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
         writeGene(new File(detailsDirectory, "apa.tsv"), differential.genes);
         writeArchitecture(
                 new File(detailsDirectory, "apa_architecture.tsv"),
@@ -621,14 +632,14 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
                             + "architecture_role\tterminal_exon\tterminal_exon_anchor0\t"
                             + "terminal_branch_rank\tsite_rank\tcontrol_pau\tcase_pau\t"
                             + "delta_pau\tcontrol_n_evaluable\tcase_n_evaluable\t"
-                            + "pvalue\tfdr\tdispersion_rho\tmethod\tstatus"
+                            + "pvalue\tfdr\tdispersion_rho\tmethod\tstatus\tlog_pvalue\tlog_fdr"
             );
 
             for (DifferentialApa.SiteResult result : results) {
                 SiteCluster site = result.site;
                 writer.printf(
                         Locale.ROOT,
-                        "%s\t%s\t%s\t%s\t%s\t%d\t%c\t%s\t%s\t%s\t%s\t%s\t%d\t%.6f\t%.6f\t%.6f\t%d\t%d\t%s\t%s\t%s\t%s\t%s%n",
+                        "%s\t%s\t%s\t%s\t%s\t%d\t%c\t%s\t%s\t%s\t%s\t%s\t%d\t%.6f\t%.6f\t%.6f\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s%n",
                         site.id,
                         site.geneId,
                         site.geneName,
@@ -653,7 +664,9 @@ writeSiteDiff(new File(detailsDirectory, "apa_sites.tsv"), differential.sites);
                                 ? "NA"
                                 : String.format(Locale.ROOT, "%.6g", result.rho),
                         result.method,
-                        result.status
+                        result.status,
+                        fmt8(result.logP),
+                        fmt8(result.logQ)
                 );
             }
         }

@@ -394,6 +394,7 @@ public final class ShortReadPipeline {
         summaryInfo.put("min_delta_pau", Double.toString(minDeltaPau));
         summaryInfo.put("gene_test", "Bonferroni minimum replicated native event p-value; BH over emitted genes");
         summaryInfo.put("gene_test_eligibility", "finite moderated-DM-LRT native event p-values only; all planned events in within-gene factor; unavailable genes contribute p=1 to BH and export NA");
+        summaryInfo.put("statistical_validation", "PROVISIONAL: coverage-derived pseudo-count sampling model and component calibration not established");
         summaryInfo.put("gene_statistical_scope", "omnibus any native APA event; depends on component test calibration; not a whole-gene PAS composition test");
         summaryInfo.put("apa_summary_number_sites", "annotation catalog PAS count");
         summaryInfo.put("apa_summary_effect_size", "effect of lowest raw-p eligible event; not overall gene APD; event identity in details/gene_statistics.tsv");

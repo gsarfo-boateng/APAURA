@@ -84,6 +84,7 @@ public final class ModeratedDirichletMultinomial {
         public final double likelihoodRatio;
         public final int degreesOfFreedom;
         public final double pvalue;
+        public final double logPvalue;
         public final boolean converged;
 
         Result(
@@ -99,6 +100,7 @@ public final class ModeratedDirichletMultinomial {
             this.likelihoodRatio = likelihoodRatio;
             this.degreesOfFreedom = degreesOfFreedom;
             this.pvalue = pvalue;
+            this.logPvalue = DirichletMultinomial.logChiSquareSurvival(likelihoodRatio,degreesOfFreedom);
             this.converged = converged;
         }
     }

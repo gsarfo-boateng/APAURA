@@ -377,6 +377,25 @@ public final class LongReadCanonicalAdapter {
             info.put("changed_mechanisms_semantics", "legacy site-derived calls gated by gene DM; not independent event-level omnibus tests");
         }
 
+        info.put("statistical_validation", "PROVISIONAL; independent genome-wide and biological validation pending");
+        if ("dm-permutation".equals(geneTest)) {
+            info.put("gene_test", "dm-permutation");
+            info.put("apa_summary_statistics_version", "exchangeable-dm-score-reference");
+            info.put("apa_summary_pvalue", "DM score calibrated by biological-sample label permutation");
+            info.put("apa_summary_fdr", "Benjamini-Yekutieli within gene family");
+            info.put("gene_statistical_scope", "requires exchangeable sample vectors; no unequal-dispersion or patient-blocking guarantee");
+            info.put("gene_statistical_method", "pooled fixed-grid regularized precision; label-blind score scaling; exact <=20000, otherwise 9999 draws plus one");
+            info.put("gene_test_eligibility", "all selected samples covered; label-invariant depth filter; two active features and two replicates per condition");
+            info.put("gene_test_diagnostics", "details/exchangeable_dm_statistics.tsv; historical DM/BB retained as provisional diagnostics");
+            info.put("apa_summary_number_sites", "all retained PAS");
+            info.put("apa_summary_effect_size", "equal-weight sample mean retained-PAS APD");
+            info.put("gene_candidate_rule", "gene BY <= threshold and APD >= min_delta_pau, independent of mechanism calls");
+            info.put("event_statistical_scope", "conditional TUTR branch Bonferroni omnibus, conditional ALE family counts, IPA/internal exon vs rest; BY across gene-mechanism hypotheses");
+            info.put("site_statistical_scope", "marginal beta-binomial score using shared gene precision; prefilter denominator; BY across PAS");
+            info.put("changed_mechanisms_semantics", "independent mechanism family BY and mechanism effect threshold; not a gene-level FDR call");
+            info.put("classification_support", "gene calls and mechanism calls use distinct declared hypothesis families");
+            info.put("missing_statistics", "NA when ineligible; no asymptotic fallback");
+        }
         CanonicalOutputWriter.writeRunInfo(
                 new File(outputDirectory, "run_info.txt"),
                 info
@@ -412,7 +431,7 @@ public final class LongReadCanonicalAdapter {
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
-        if (!threePrimeSeq && ("common-dm".equals(geneTest) || "permutation".equals(geneTest))) {
+        if ("dm-permutation".equals(geneTest) || (!threePrimeSeq && ("common-dm".equals(geneTest) || "permutation".equals(geneTest)))) {
             boolean tested = gene.nSites >= 2
                     && Double.isFinite(gene.compositionPvalue)
                     && Double.isFinite(gene.compositionFdr);
@@ -471,13 +490,13 @@ row.put("apa_direction", mechanismDirection(gene, mechanism));
         row.put("effect_size", fmt(mechanismEffect(gene, metrics, mechanism)));
         row.put(
                 "pvalue",
-                fmt(minSiteStatistic(tests, mechanism, false))
+                fmt(gene.independentMechanismInference ? gene.mechanismPvalues.getOrDefault(mechanism,Double.NaN) : minSiteStatistic(tests, mechanism, false))
         );
         row.put(
                 "fdr",
-                fmt(minSiteStatistic(tests, mechanism, true))
+                fmt(gene.independentMechanismInference ? gene.mechanismFdrs.getOrDefault(mechanism,Double.NaN) : minSiteStatistic(tests, mechanism, true))
         );
-        row.put("status", mechanismStatus(tests, mechanism));
+        row.put("status", gene.independentMechanismInference ? gene.mechanismStatuses.getOrDefault(mechanism,"not_tested") : mechanismStatus(tests, mechanism));
 
         return row;
     }
@@ -668,7 +687,7 @@ row.put("apa_direction", mechanismDirection(gene, mechanism));
         String[] mechanisms = gene.changedMechanisms.split("\\+");
         String best = mechanisms[0];
         double bestFdr = mechanismFdr(gene, best);
-        double bestP = minSiteStatistic(
+        double bestP = gene.independentMechanismInference ? gene.mechanismPvalues.getOrDefault(best,Double.NaN) : minSiteStatistic(
                 tests,
                 best,
                 false
@@ -678,7 +697,7 @@ row.put("apa_direction", mechanismDirection(gene, mechanism));
             String candidate = mechanisms[index];
             double candidateFdr =
                     mechanismFdr(gene, candidate);
-            double candidateP = minSiteStatistic(
+            double candidateP = gene.independentMechanismInference ? gene.mechanismPvalues.getOrDefault(candidate,Double.NaN) : minSiteStatistic(
                     tests,
                     candidate,
                     false
