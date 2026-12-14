@@ -292,6 +292,35 @@ public final class StatMath {
      * Statistic: Jensen-Shannon divergence between the condition mean proportion vectors.
      * Labels are permuted across biological samples, not cells/reads.
      */
+    private static final long EXACT_PERMUTATION_LIMIT = 20000L;
+
+    // Saturates at limit+1; intermediate values stay below long overflow.
+    private static long permutationCombinations(int a, int b) {
+        long n = (long)a + b;
+        int k = Math.min(a,b);
+        long c = 1;
+        for (int i = 1; i <= k; i++) {
+            c = c * (n - k + i) / i;
+            if (c > EXACT_PERMUTATION_LIMIT) return EXACT_PERMUTATION_LIMIT + 1;
+        }
+        return c;
+    }
+
+    public static boolean jsPermutationResolutionLimited(int a, int b, double alpha) {
+        if (a < 2 || b < 2) return true;
+        long c = permutationCombinations(a,b);
+        return c <= EXACT_PERMUTATION_LIMIT && (a == b ? 2.0 : 1.0) / c > alpha;
+    }
+
+    private static boolean nextCombination(int[] x, int n) {
+        int i = x.length - 1;
+        while (i >= 0 && x[i] == n - x.length + i) i--;
+        if (i < 0) return false;
+        x[i]++;
+        for (int j = i + 1; j < x.length; j++) x[j] = x[j-1] + 1;
+        return true;
+    }
+
     public static double permutationJsPvalue(List<double[]> a, List<double[]> b, int permutations, long seed) {
         if (a == null || b == null || a.size() < 2 || b.size() < 2 || permutations < 1) return Double.NaN;
         int k = a.get(0).length;
@@ -304,6 +333,28 @@ public final class StatMath {
 
         int nA = a.size();
         int n = all.size();
+        long combinations = permutationCombinations(nA, n - nA);
+        // Enumerate each labelled allocation exactly once, including the observed one.
+        if (combinations <= EXACT_PERMUTATION_LIMIT) {
+            int[] chosen = new int[nA];
+            for (int i = 0; i < nA; i++) chosen[i] = i;
+            long extreme = 0, total = 0;
+            do {
+                List<double[]> pa = new ArrayList<>(nA);
+                List<double[]> pb = new ArrayList<>(n - nA);
+                int j = 0;
+                for (int i = 0; i < n; i++) {
+                    if (j < nA && chosen[j] == i) { pa.add(all.get(i)); j++; }
+                    else pb.add(all.get(i));
+                }
+                double stat = jensenShannon(meanVector(pa), meanVector(pb));
+                if (!Double.isFinite(stat)) return Double.NaN;
+                if (stat >= observed - 1e-15) extreme++;
+                total++;
+            } while (nextCombination(chosen, n));
+            if (total != combinations) throw new IllegalStateException("Incomplete exact permutation enumeration");
+            return extreme / (double) total;
+        }
         int ge = 0;
         Random rng = new Random(seed);
         int[] idx = new int[n];

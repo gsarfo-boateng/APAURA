@@ -156,7 +156,10 @@ public final class ComparisonEngine {
             long seed = 0x5C3A7L ^ gene.geneId().hashCode() ^ ((long) group.hashCode() << 32);
             r.distributionPvalue = StatMath.permutationJsPvalue(
                     controlDistributions, treatedDistributions, distributionPermutations, seed);
-            r.distributionTest = "SAMPLE_LABEL_PERMUTATION_JS";
+            r.distributionTest = StatMath.jsPermutationResolutionLimited(
+                    controlDistributions.size(), treatedDistributions.size(), fdr)
+                    ? "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED"
+                    : "SAMPLE_LABEL_PERMUTATION_JS";
         } else {
             r.distributionPvalue = StatMath.chiSquare2xK(pooledControl, pooledTreated);
             r.distributionTest = "CHI_SQUARE_POOLED_DESCRIPTIVE";
@@ -183,8 +186,10 @@ public final class ComparisonEngine {
         Map<String, Double> dist = new LinkedHashMap<>();
         for (Result r : rs) {
             String key = r.gene.geneId();
+            if (!"REPLICATED_DIFFERENTIAL".equals(r.analysisMode) || "LOW_COVERAGE".equals(r.test)) continue;
             if (Double.isFinite(r.pvalue)) shift.put(key, r.pvalue);
-            if (Double.isFinite(r.distributionPvalue)) dist.put(key, r.distributionPvalue);
+            if (r.distributionTest.startsWith("SAMPLE_LABEL_PERMUTATION_JS")
+                    && Double.isFinite(r.distributionPvalue)) dist.put(key, r.distributionPvalue);
         }
         Map<String, Double> shiftQ = StatMath.benjaminiHochberg(shift);
         Map<String, Double> distQ = StatMath.benjaminiHochberg(dist);

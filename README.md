@@ -37,7 +37,7 @@ APAURA supports:
 
 APAURA v0.10.1 is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**.
 
-For most users, the native executable is recommended because **a JVM is not required for native bulk Java commands** (the delegated `sc` engine requires Java on PATH; paired short-read processing requires samtools, and plot-region requires R and its packages).
+For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only..
 
 Download the appropriate file from:
 
@@ -1299,3 +1299,5 @@ Copyright © 2026 George Boateng-Sarfo
 APAURA remains v0.10.1. The three canonical TSV headers are unchanged.
 See [statistical reporting and limitations](docs/statistical-reporting.md) and
 [experimental common DM](docs/experimental-common-dm.md).
+
+Local review candidate: see [FINAL_REVIEW_LIMITATIONS.md](docs/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration and licensing remain open.

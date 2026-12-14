@@ -29,30 +29,28 @@ public final class ArchitectureMain {
     private ArchitectureMain() {}
 
     public static void main(String[] args) {
-        try {
-            if (args.length == 0 || "--help".equals(args[0]) || "help".equals(args[0])) {
-                printHelp();
-                return;
-            }
-            if ("--version".equals(args[0]) || "version".equals(args[0])) {
-                System.out.println("sc3UTR APA architecture extension " + VERSION);
-                return;
-            }
-            String cmd = args[0];
-            String[] sub = Arrays.copyOfRange(args, 1, args.length);
-            if ("build".equals(cmd) || "annotate-architecture".equals(cmd)) {
-                runBuild(sub);
-            } else if ("annotate-results".equals(cmd)) {
-                runAnnotateResults(sub);
-            } else {
-                throw new IllegalArgumentException("Unknown architecture command: " + cmd);
-            }
-        } catch (IllegalArgumentException e) {
-            System.err.println("ERROR: " + e.getMessage());
-            System.exit(2);
-        } catch (Exception e) {
-            e.printStackTrace(System.err);
-            System.exit(1);
+        try { run(args); }
+        catch (IllegalArgumentException e) { System.err.println("ERROR: " + e.getMessage()); System.exit(2); }
+        catch (Exception e) { e.printStackTrace(System.err); System.exit(1); }
+    }
+
+    public static void run(String[] args) throws Exception {
+        if (args.length == 0 || "--help".equals(args[0]) || "help".equals(args[0])) {
+            printHelp();
+            return;
+        }
+        if ("--version".equals(args[0]) || "version".equals(args[0])) {
+            System.out.println("sc3UTR APA architecture extension " + VERSION);
+            return;
+        }
+        String cmd = args[0];
+        String[] sub = Arrays.copyOfRange(args, 1, args.length);
+        if ("build".equals(cmd) || "annotate-architecture".equals(cmd)) {
+            runBuild(sub);
+        } else if ("annotate-results".equals(cmd)) {
+            runAnnotateResults(sub);
+        } else {
+            throw new IllegalArgumentException("Unknown architecture command: " + cmd);
         }
     }
 
