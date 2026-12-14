@@ -83,7 +83,7 @@ public final class QuantifyCommand {
                     if(Integer.parseInt(f[4])<mq)continue;
                     Map<String,String> tags=tags(f);
                     String bc=bt.equalsIgnoreCase("NONE")?"ALL":tags.get(bt),umi=ut.equalsIgnoreCase("NONE")?f[0]:tags.get(ut);
-                    if(bc==null||umi==null){missing++;continue;}
+                    if((!bt.equalsIgnoreCase("NONE")&&missingMolecularTag(bc))||(!ut.equalsIgnoreCase("NONE")&&missingMolecularTag(umi))){missing++;continue;}
                     long pos=Long.parseLong(f[3]),end=end(pos,f[5]);String chrom=f[2];
                     String raw=noGene?null:tags.get(gt),gene=raw;
                     boolean fallback=noGene||raw==null;
@@ -141,6 +141,12 @@ public final class QuantifyCommand {
         System.out.printf(Locale.ROOT,"sc3UTR quantify complete.%nReads: %d%nAssigned molecules: %d%nDuplicates: %d%nMissing barcode/UMI: %d%nMissing gene tag: %d%nClean tagged-gene reads: %d%nXF intergenic reads: %d%nXF rejected ambiguous/intronic/antisense reads: %d%nTagged genes not in PAS catalog: %d%nGenomic PAS assignments: %d%nAmbiguous PAS assignments: %d%nOutside catalog/window: %d%nOutput: %s%n",reads,assigned,dups,missing,missingGene,clean,intergenic,rejected,unknown,genomic,ambiguous,outside,out.toAbsolutePath());
         System.out.printf(Locale.ROOT,"Secondary alignments excluded: %d%nSupplementary alignments excluded: %d%nAmbiguous multi-gene tags rejected: %d%n",secondary,supplementary,ambiguousGene);
         if(discardConflicts)System.out.printf(Locale.ROOT,"UMI conflict policy: discard%nConflicting UMI groups excluded: %d%nEligible reads in excluded UMI groups: %d%n",conflictGroups,conflictReads);
+    }
+    // Missing SAM tag values are not molecular identities; keep platform-specific formats.
+    private static boolean missingMolecularTag(String value){
+        if(value==null)return true;
+        String v=value.trim();
+        return v.isEmpty()||v.equals("-")||v.equals("*");
     }
     private static XfGene parseBdXf(String raw){
         if(raw==null||raw.trim().isEmpty())return new XfGene(null,true,false,false);
