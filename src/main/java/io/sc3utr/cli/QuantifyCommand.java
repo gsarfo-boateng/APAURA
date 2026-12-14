@@ -28,10 +28,16 @@ public final class QuantifyCommand {
         final boolean allowGenomicFallback, intergenic, rejected;
         XfGene(String gene,boolean allowGenomicFallback,boolean intergenic,boolean rejected){this.gene=gene;this.allowGenomicFallback=allowGenomicFallback;this.intergenic=intergenic;this.rejected=rejected;}
     }
+    // A null first assignment marks a group already excluded for conflicting PAS evidence.
+    private static final class MoleculeEvidence {
+        K first;
+        long observations=1;
+        MoleculeEvidence(K first){this.first=first;}
+    }
     public void run(String[] argv) throws Exception {
         Args a=new Args(argv);
         if(a.has("--help")){
-            System.out.println("sc3utr quantify --sites sites.tsv --alignment sample.sam|bam|cram --sample-id ID --out counts.tsv [--barcode-tag CB --umi-tag UB --gene-tag GX|XF|NONE --gene-tag-mode plain|bd-xf --site-window 50 --three-prime-by gene|read|opposite-read|nearest-end]");return;
+            System.out.println("sc3utr quantify --sites sites.tsv --alignment sample.sam|bam|cram --sample-id ID --out counts.tsv [--barcode-tag CB --umi-tag UB --gene-tag GX|XF|NONE --gene-tag-mode plain|bd-xf --site-window 50 --three-prime-by gene|read|opposite-read|nearest-end --umi-conflict-policy legacy|discard]");return;
         }
         Map<String,PolyASite> sites=InputLoader.loadSites(Paths.get(a.require("--sites")));
         Map<String,GeneSites> genes=InputLoader.buildGenes(sites.values());
@@ -43,6 +49,10 @@ public final class QuantifyCommand {
         String mode=a.get("--three-prime-by","gene").toLowerCase(Locale.ROOT);
         int win=a.getInt("--site-window",50),mq=a.getInt("--min-mapq",0);
         boolean dedup=!a.get("--dedup","true").equalsIgnoreCase("false");
+        String umiPolicy=a.has("--umi-conflict-policy")?a.require("--umi-conflict-policy"):"legacy";
+        if(!umiPolicy.equals("legacy")&&!umiPolicy.equals("discard"))throw new IllegalArgumentException("--umi-conflict-policy must be legacy or discard");
+        boolean discardConflicts=umiPolicy.equals("discard");
+        if(discardConflicts&&(!dedup||bt.equalsIgnoreCase("NONE")||ut.equalsIgnoreCase("NONE")))throw new IllegalArgumentException("discard policy requires deduplication and real barcode and UMI tags");
         boolean noGene=gt.equalsIgnoreCase("NONE");
         if(!mode.equals("gene")&&!mode.equals("read")&&!mode.equals("opposite-read")&&!mode.equals("nearest-end"))throw new IllegalArgumentException("--three-prime-by must be gene, read, opposite-read, or nearest-end");
         if(!tagMode.equals("plain")&&!tagMode.equals("bd-xf"))throw new IllegalArgumentException("--gene-tag-mode must be plain or bd-xf");
@@ -54,7 +64,9 @@ public final class QuantifyCommand {
                 while((l=br.readLine())!=null){if(!l.trim().isEmpty()){String[] f=l.split("\t",-1);jobs.add(new String[]{f[si],f[ai]});}}
             }finally{br.close();}
         }else jobs.add(new String[]{a.require("--sample-id"),a.require("--alignment")});
-        Map<K,Long> counts=new HashMap<>();Set<String> mol=dedup?new HashSet<>():null;
+        Map<K,Long> counts=new HashMap<>();Set<String> mol=dedup&&!discardConflicts?new HashSet<>():null;
+        Map<String,MoleculeEvidence> evidence=discardConflicts?new HashMap<>():null;
+        long conflictGroups=0,conflictReads=0;
         long reads=0,assigned=0,dups=0,missing=0,missingGene=0,outside=0,ambiguous=0,genomic=0,clean=0,intergenic=0,rejected=0,unknown=0;
         long secondary=0,supplementary=0,ambiguousGene=0;
         for(String[] job:jobs){
@@ -99,8 +111,24 @@ public final class QuantifyCommand {
                     if(tie){ambiguous++;continue;}
                     if(near==null||best>win){outside++;continue;}
                     String assignedGene=near.geneId();
-                    if(dedup){String mk=job[0]+"\t"+bc+"\t"+assignedGene+"\t"+near.siteId()+"\t"+umi;if(!mol.add(mk)){dups++;continue;}}
-                    K k=new K(job[0],bc,near.siteId());Long n=counts.get(k);counts.put(k,n==null?1L:n+1L);assigned++;
+                    K k=new K(job[0],bc,near.siteId());
+                    if(discardConflicts){
+                        String mk=job[0]+"\t"+bc+"\t"+assignedGene+"\t"+umi;
+                        MoleculeEvidence e=evidence.get(mk);
+                        if(e==null){evidence.put(mk,new MoleculeEvidence(k));}
+                        else if(e.first==null){conflictReads++;continue;}
+                        else if(e.first.site.equals(k.site)){e.observations++;dups++;continue;}
+                        else{
+                            // Undo the provisional molecule and all duplicates previously attributed to it.
+                            long previous=counts.get(e.first);
+                            if(previous==1)counts.remove(e.first);else counts.put(e.first,previous-1);
+                            assigned--;dups-=e.observations-1;
+                            conflictGroups++;conflictReads+=e.observations+1;
+                            e.first=null;
+                            continue;
+                        }
+                    }else if(dedup){String mk=job[0]+"\t"+bc+"\t"+assignedGene+"\t"+near.siteId()+"\t"+umi;if(!mol.add(mk)){dups++;continue;}}
+                    Long n=counts.get(k);counts.put(k,n==null?1L:n+1L);assigned++;
                 }
                 input.finish();
             }
@@ -112,6 +140,7 @@ public final class QuantifyCommand {
         try{bw.write("sample_id\tbarcode\tsite_id\tcount");bw.newLine();for(K k:ks){bw.write(k.sample+"\t"+k.barcode+"\t"+k.site+"\t"+counts.get(k));bw.newLine();}}finally{bw.close();}
         System.out.printf(Locale.ROOT,"sc3UTR quantify complete.%nReads: %d%nAssigned molecules: %d%nDuplicates: %d%nMissing barcode/UMI: %d%nMissing gene tag: %d%nClean tagged-gene reads: %d%nXF intergenic reads: %d%nXF rejected ambiguous/intronic/antisense reads: %d%nTagged genes not in PAS catalog: %d%nGenomic PAS assignments: %d%nAmbiguous PAS assignments: %d%nOutside catalog/window: %d%nOutput: %s%n",reads,assigned,dups,missing,missingGene,clean,intergenic,rejected,unknown,genomic,ambiguous,outside,out.toAbsolutePath());
         System.out.printf(Locale.ROOT,"Secondary alignments excluded: %d%nSupplementary alignments excluded: %d%nAmbiguous multi-gene tags rejected: %d%n",secondary,supplementary,ambiguousGene);
+        if(discardConflicts)System.out.printf(Locale.ROOT,"UMI conflict policy: discard%nConflicting UMI groups excluded: %d%nEligible reads in excluded UMI groups: %d%n",conflictGroups,conflictReads);
     }
     private static XfGene parseBdXf(String raw){
         if(raw==null||raw.trim().isEmpty())return new XfGene(null,true,false,false);

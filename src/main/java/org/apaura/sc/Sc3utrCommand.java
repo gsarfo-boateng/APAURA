@@ -42,7 +42,11 @@ public final class Sc3utrCommand {
     }
 
     public static void runCore(String[] args) throws Exception {
-        if (sourceBackend()) {
+        boolean source = sourceBackend();
+        if (!source && Arrays.asList(args).contains("--umi-conflict-policy")) {
+            throw new IllegalArgumentException("--umi-conflict-policy requires APAURA_SC_BACKEND=source");
+        }
+        if (source) {
             runSource("io.sc3utr.Main", args, "Single-cell core");
             return;
         }
