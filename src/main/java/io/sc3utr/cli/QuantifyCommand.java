@@ -57,8 +57,8 @@ public final class QuantifyCommand {
         Map<K,Long> counts=new HashMap<>();Set<String> mol=dedup?new HashSet<>():null;
         long reads=0,assigned=0,dups=0,missing=0,missingGene=0,outside=0,ambiguous=0,genomic=0,clean=0,intergenic=0,rejected=0,unknown=0;
         for(String[] job:jobs){
-            BufferedReader br=open(Paths.get(job[1]),a.get("--samtools","samtools"));
-            try{
+            try(AlignmentInput input=open(Paths.get(job[1]),a.get("--samtools","samtools"))){
+                BufferedReader br=input.reader;
                 String l;
                 while((l=br.readLine())!=null){
                     if(l.trim().isEmpty()||l.charAt(0)=='@')continue;
@@ -93,7 +93,8 @@ public final class QuantifyCommand {
                     if(dedup){String mk=job[0]+"\t"+bc+"\t"+assignedGene+"\t"+near.siteId()+"\t"+umi;if(!mol.add(mk)){dups++;continue;}}
                     K k=new K(job[0],bc,near.siteId());Long n=counts.get(k);counts.put(k,n==null?1L:n+1L);assigned++;
                 }
-            }finally{br.close();}
+                input.finish();
+            }
         }
         Path parent=out.toAbsolutePath().getParent();if(parent!=null)Files.createDirectories(parent);
         List<K> ks=new ArrayList<>(counts.keySet());
@@ -141,7 +142,32 @@ public final class QuantifyCommand {
         Map<String,NavigableMap<Long,List<PolyASite>>> m=new HashMap<>();
         for(PolyASite s:sites){NavigableMap<Long,List<PolyASite>> idx=m.get(s.chrom());if(idx==null){idx=new TreeMap<>();m.put(s.chrom(),idx);}List<PolyASite> xs=idx.get(s.position());if(xs==null){xs=new ArrayList<>();idx.put(s.position(),xs);}xs.add(s);}return m;
     }
-    private static BufferedReader open(Path p,String st)throws Exception{String n=p.getFileName().toString().toLowerCase(Locale.ROOT);if(n.endsWith(".sam"))return Files.newBufferedReader(p);try{Process pr=new ProcessBuilder(st,"view","-h",p.toString()).redirectError(ProcessBuilder.Redirect.INHERIT).start();return new BufferedReader(new InputStreamReader(pr.getInputStream()));}catch(IOException e){throw new IllegalArgumentException("BAM/CRAM requires samtools on PATH or --samtools PATH");}}
+    // Keep the child process alive until its complete exit status is checked.
+    private static final class AlignmentInput implements AutoCloseable {
+        final BufferedReader reader;
+        final Process process;
+        final Path path;
+        AlignmentInput(BufferedReader reader, Process process, Path path) {
+            this.reader=reader; this.process=process; this.path=path;
+        }
+        void finish() throws IOException, InterruptedException {
+            if(process==null)return;
+            final int status;
+            try { status=process.waitFor(); }
+            catch(InterruptedException e){Thread.currentThread().interrupt();throw e;}
+            if(status!=0)throw new IOException("samtools exited with status "+status+" for "+path);
+        }
+        @Override public void close() throws IOException {
+            try { reader.close(); }
+            finally { if(process!=null&&process.isAlive())process.destroyForcibly(); }
+        }
+    }
+    private static AlignmentInput open(Path p,String st)throws IOException {
+        String n=p.getFileName().toString().toLowerCase(Locale.ROOT);
+        if(n.endsWith(".sam"))return new AlignmentInput(Files.newBufferedReader(p),null,p);
+        Process pr=new ProcessBuilder(st,"view","-h",p.toString()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        return new AlignmentInput(new BufferedReader(new InputStreamReader(pr.getInputStream())),pr,p);
+    }
     private static Map<String,String> tags(String[] f){Map<String,String> m=new HashMap<>();for(int i=11;i<f.length;i++){String[] x=f[i].split(":",3);if(x.length==3)m.put(x[0],x[2]);}return m;}
     private static String firstGene(String g){if(g.contains(";"))return g.split(";",2)[0];if(g.contains(","))return g.split(",",2)[0];return g;}
     private static long end(long p,String c){long len=0,num=0;for(char x:c.toCharArray()){if(Character.isDigit(x)){num=num*10+x-'0';continue;}if("MDN=X".indexOf(x)>=0)len+=num;num=0;}return len==0?p:p+len-1;}
