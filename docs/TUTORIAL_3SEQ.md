@@ -1,5 +1,8 @@
 # Tutorial: protocol-aware 3′-end sequencing with `run-3seq`
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 This tutorial describes the APAURA `run-3seq` workflow for aligned 3′-end sequencing datasets.
 
 `run-3seq` is intended for protocols in which an aligned read endpoint represents or closely tracks a transcript cleavage/polyadenylation endpoint. Examples include 3SEQ, PAS-seq, PolyA-seq, 3′READS/3′READS+, PAT-seq, A-seq/A-seq2, SAPAS, QuantSeq, and related 3′-end-enriched assays.

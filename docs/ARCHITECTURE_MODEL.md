@@ -1,5 +1,8 @@
 # APA architecture model
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 APAURA separates **terminal architecture** from **differential usage** and from
 **termination mechanism**. Architecture is a structural property of the retained
 terminal PAS and their reconciled terminal exon groups; it does not depend on

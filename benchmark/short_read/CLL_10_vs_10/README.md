@@ -1,5 +1,8 @@
 # CLL_10_vs_10 — conventional human short-read RNA-seq
 
+> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../../../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+
+
 U1_WT (control) versus U1_MUT (case), ten biological samples per condition. The benchmark sample sheet uses the following SRA runs. GEO series accession was not verified; do not assign a guessed series. Confirm public SRA metadata against the original sample sheet before sharing group assignments.
 
 **U1_WT:** SRR14589085, SRR14590377, SRR14590486, SRR14593605, SRR14593786, SRR14593803, SRR14594867, SRR14595092, SRR14595095, SRR14595578.

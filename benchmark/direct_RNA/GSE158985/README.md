@@ -1,5 +1,8 @@
 # GSE158985 — mouse Mettl14 direct RNA
 
+> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../../../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+
+
 [GEO series GSE158985](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE158985); original paper DOI 10.1038/s41587-021-01136-7. Two WT and two KO mouse neural progenitor libraries. This is the only direct RNA dataset in scope.
 
 - WT_1: GSM5368724 / SRR14777530

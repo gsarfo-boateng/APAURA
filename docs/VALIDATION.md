@@ -1,5 +1,8 @@
 # Validation
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 APAURA v0.10.1 is validated with unit tests, synthetic end-to-end regression
 tests, CLI/package checks, and real-data acceptance analyses across multiple RNA
 sequencing modalities.

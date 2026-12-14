@@ -1,5 +1,8 @@
 # APAURA
 
+> **Development review candidate (0.10.1):** This branch includes audited changes beyond the historical GitHub release. The linked v0.10.1 download is the unchanged historical build. Build candidate packages from this exact commit; see the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). Statistical calibration, scientific validation and recovered-source licensing are still open.
+
+
 **Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis**
 
 [![Version](https://img.shields.io/badge/version-0.10.1-blue.svg)](#citation)
@@ -35,9 +38,9 @@ APAURA supports:
 
 ## Installation
 
-APAURA v0.10.1 is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**.
+The historical APAURA v0.10.1 release is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**. The review candidate is built separately; see the notice above.
 
-For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only..
+For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only.
 
 Download the appropriate file from:
 
@@ -569,7 +572,7 @@ In canonical `apa.tsv`:
 ```text
 effect_size = APD
 pvalue = moderated Dirichlet-multinomial gene-level p-value
-fdr = BH-adjusted gene-level DM FDR
+fdr = BH-adjusted gene-level DM FDR (provisional asymptotic inference)
 ```
 
 `apa_sites.tsv` remains PAS-level and contains PAU, ΔPAU, and PAS-level statistics.
@@ -1159,7 +1162,7 @@ For evaluable multi-PAS genes, canonical `apa.tsv` reports:
 ```text
 effect_size = APD
 pvalue = moderated Dirichlet-multinomial gene-level p-value
-fdr = BH-adjusted gene-level DM FDR
+fdr = BH-adjusted gene-level DM FDR (provisional asymptotic inference)
 ```
 
 Use `apa_sites.tsv` to identify the individual PAS contributing to a gene-level compositional change.

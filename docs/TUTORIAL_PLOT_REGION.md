@@ -1,5 +1,8 @@
 # APAURA `plot-region` tutorial
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 `plot-region` generates locus-level APA figures from either a completed APAURA analysis or directly from BAM/SAM alignments plus a GTF.
 
 ## Requirements

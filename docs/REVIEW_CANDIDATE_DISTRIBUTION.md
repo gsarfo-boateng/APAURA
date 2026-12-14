@@ -1,0 +1,22 @@
+# APAURA 0.10.1 — review candidate distribution
+
+This is development source incorporating the independent-review repairs through checkpoint `971bf0a`, plus documentation and build-only packaging. The internal version is intentionally unchanged; identify each package by its full source commit in `BUILD_INFO.txt` and SHA-256. It is not the published `v0.10.1` artifact. Keep that historical tag and all its assets immutable.
+
+## Current behavior
+
+- Direct RNA and IsoQuant: biological-sample APD permutation is the provisional default; `--gene-test ks` reports pooled ECDF effects descriptively with no pooled p/FDR; `common-dm` remains experimental.
+- Dedicated 3'-end sequencing: existing moderated DM LRT remains provisional. `--gene-test dm-permutation` in direct RNA, IsoQuant and 3'-seq is a separate opt-in exchangeability-based DM-score reference with separate BY-adjusted gene, PAS and mechanism families. It does not certify the old LRT or the beta-binomial LRT. See [statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
+- Single cell: the corrected source engine is the default in both JVM and native execution. Secondary/supplementary records, ambiguous multi-gene tags and undefined molecular identifiers are rejected as documented. The legacy PAS-specific UMI deduplication policy remains the default; `--umi-conflict-policy discard` is experimental. The source comparison uses one JS distribution family with exact enumeration of up to 20,000 assignments; Welch and context/interaction statistics are diagnostics, not independent discovery routes. Small-sample resolution-limited evidence is explicitly identified. Historical embedded reproduction is JVM-only and does not contain the corrected quantifier; use the entire old JAR for exact historical output reproduction.
+- Short-read coverage-derived inference, default asymptotic DM/BB and legacy mechanism significance remain provisional. Do not interpret synthetic regression success as scientific calibration or universal FDR control. Native plotting requires R and its dependencies; BAM/CRAM and paired-read processing require samtools.
+
+## Validation and release boundary
+
+The author-reported full Maven, JVM and macOS native synthetic tests and selected table parity passed at checkpoint `971bf0a`. The build-only workflow repeats these tests on all four intended native targets and records the exact checkout, logs and checksums. It never creates a GitHub Release or a tag. Linux, Intel Mac, native plotting, full biological benchmark reanalysis, unequal-dispersion inference, genome-wide FDR/power, short-read sampling and protocol chemistry remain open until independently verified. Recovered-source copyright and redistribution authorization must be established before a public push or distribution. No manuscript claims have been updated.
+
+Build locally (GraalVM JDK 21, Maven, Python 3, samtools):
+
+```bash
+bash scripts/package_review_candidate.sh /absolute/path/outside/checkout
+```
+
+The existing public release is historical. Do not move `v0.10.1`, delete assets, or use `gh release upload --clobber`. A future stable release must have its own unambiguous identifier and documented scientific and licensing sign-off.

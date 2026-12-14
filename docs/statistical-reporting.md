@@ -1,4 +1,7 @@
-# APAURA v0.10.1 — statistical reporting update
+# Historical APAURA v0.10.1 statistical reporting update
+
+> **Historical specification:** The text below records an earlier implementation, not the current default. Direct RNA/IsoQuant now use provisional replicate APD permutation by default; pooled KS is descriptive only. Source-backed single-cell uses one JS family. The optional `dm-permutation` route and remaining limitations are documented in [the current statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
+
 
 The three canonical TSV headers remain 15/14/14 columns; single-cell adds group.
 Physical schema version remains 1.0; run_info.txt records statistical_reporting_revision=2. Historical benchmark outputs are not overwritten.

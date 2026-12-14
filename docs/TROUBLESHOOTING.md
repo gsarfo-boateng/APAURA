@@ -1,5 +1,8 @@
 # Troubleshooting
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 ## `NoClassDefFoundError: org/apaura/stats/MultipleTesting`
 
 This is a packaging/build problem, not a biological-data problem.

@@ -1,5 +1,8 @@
 # Archived script SHA-256
 
+> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+
+
 Checksums identify the archived code copies (not benchmark executables or results).
 
 - `3seq/GSE275154/scripts/align_PASseq_validated.sh` — `cc3c18327c86883654b7b0a9ddb257a4f3d0209115c50402983f5dd3c5461bd2`

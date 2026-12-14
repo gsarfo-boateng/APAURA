@@ -1,5 +1,8 @@
 # RBP motif enrichment
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 `rbp-enrich` tests supplied RNA-binding-protein sequence motifs around
 APAURA-regulated poly(A) sites and, for ALE events, terminal-exon splice
 acceptors.

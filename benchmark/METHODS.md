@@ -1,5 +1,8 @@
 # Methods - APAURA v0.10.1
 
+> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+
+
 ## Scope and software identity
 APAURA (Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis) is a Java command-line framework for alternative RNA 3'-end usage analysis. The scope of this archive is five modes and five dataset groups: CLL_10_vs_10 (short-read), Mouse_METTL3 (IsoQuant), GSE158985 (direct RNA), miR375 (single-cell), and GSE275154 (PAS-seq). Five modes were exercised with biological data: conventional short-read RNA-seq, IsoQuant-corrected long reads, direct RNA sequencing, single-cell RNA-seq and dedicated 3'-end sequencing. These are not interchangeable measurements of cleavage: coverage, transcript correction, physical read ends, barcode/UMI-derived counts and targeted PAS-seq each have different observation models. The October structural validation runs and the December statistical-reporting build share the version label 0.10.1 but are not assumed to be identical executables. Record the Git commit, local source diff, JAR SHA-256, command line, reference checksum and tool environment for each run. The final PAS-seq JAR SHA-256 reported by the operator was `a8b64f544b8522475ba018f231f3ddaa23741f8cc86172c463f804ac46f8528d`. The existing public release tag must not be moved silently.
 

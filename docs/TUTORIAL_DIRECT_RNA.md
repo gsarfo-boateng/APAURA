@@ -1,5 +1,8 @@
 # Tutorial: direct RNA / true 3'-end evidence
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 Use `run-direct` when the transcript-oriented aligned 3' end is biologically meaningful, including Nanopore direct RNA and appropriate 3'-end-enriched assays.
 
 ## Sample sheet

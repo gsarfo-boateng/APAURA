@@ -1,5 +1,8 @@
 # Release checklist
 
+> **Do not publish this review candidate as a stable release.** First resolve the outstanding scientific, biological and recovered-source licensing gates in [REVIEW_CANDIDATE_DISTRIBUTION.md](REVIEW_CANDIDATE_DISTRIBUTION.md). Never move the existing v0.10.1 tag or replace its assets. The checklist below is for a future release with its own identifier.
+
+
 ## Code
 
 - [ ] Intended source changes committed.

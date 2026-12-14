@@ -1,5 +1,8 @@
 # APAURA v0.10.1 benchmark reproducibility archive
 
+> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+
+
 This code-only archive documents the five selected dataset groups. It contains analysis scripts and methodological descriptions, not sequencing data, reference sequences, result tables, figures or binaries.
 
 | Mode | Dataset | Design | Public accession |

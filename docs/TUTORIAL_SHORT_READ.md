@@ -1,5 +1,8 @@
 # Tutorial: conventional short-read RNA-seq
 
+> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+
+
 ## Evidence model
 
 Conventional fragmented RNA-seq does not provide direct biochemical cleavage-site evidence. APAURA therefore does **not** treat ordinary short-read alignment ends as cleavage sites.

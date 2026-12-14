@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Independent-review candidate (not a stable release)
+
+- Repaired annotation interval lookup, PAS clustering, sample identity, IsoQuant input handling, BGZF integrity, paired-fragment counting, strand/protocol checks and CLI validation.
+- Retired formal pooled-read KS significance; use replicate-level APD permutation provisionally in direct RNA/IsoQuant, with common DM experimental.
+- Corrected DM active-category degrees of freedom and boundary handling, improved finite-family adjustment and raw-count log-tail diagnostics.
+- Added opt-in exchangeable DM-score reference with separate gene, PAS and conditional mechanism hypotheses and BY adjustment; asymptotic moderated DM/BB calibration and unequal-dispersion validity remain open.
+- Recovered source-backed single-cell implementation; reject failed alignment streams, non-primary alignments, conflicting gene tags and undefined molecular identifiers; preserve BD and 10x compatibility and legacy UMI counting by default.
+- Single-cell source engine is the JVM/native default; exact small-sample JS permutations and one primary testing family; Welch and interaction results diagnostic only.
+- Expanded regression tests, canonical documentation and build-only four-platform workflows. Historical release tag and binaries are unchanged. Native plotting, cross-platform results, final biological benchmarks, scientific calibration and licensing remain open.
+
+See [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md).
+
+
 ### Statistical reporting update (version retained at 0.10.1)
 
 - Expose long-read gene-level statistics independently of mechanism calls.
