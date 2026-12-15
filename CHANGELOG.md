@@ -4,6 +4,10 @@
 
 ### Independent-review candidate (not a stable release)
 
+- Canonical direct RNA, IsoQuant and 3'-seq tables no longer report the beta-binomial site LRT outside `--gene-test dm-permutation`: `changed_mechanisms`, `primary_mechanism` and event/site `pvalue`/`fdr` are `NA`, with the site test kept under `details/`.
+- All permutation routes use Benjamini-Hochberg; single-cell Monte Carlo default raised to 9,999 draws.
+- `run-3seq --gene-test moderated-dm|dm-permutation` named explicitly (`ks` kept as a deprecated alias); chi-square(1) p-values share the log-space tail used for q-values.
+- `short-read --samtools FILE`; paired-end collation tests skip without samtools; release workflows install it; test runs no longer rewrite tracked example BAMs.
 - Repaired annotation interval lookup, PAS clustering, sample identity, IsoQuant input handling, BGZF integrity, paired-fragment counting, strand/protocol checks and CLI validation.
 - Retired formal pooled-read KS significance; use replicate-level APD permutation provisionally in direct RNA/IsoQuant, with common DM experimental.
 - Corrected DM active-category degrees of freedom and boundary handling, improved finite-family adjustment and raw-count log-tail diagnostics.
