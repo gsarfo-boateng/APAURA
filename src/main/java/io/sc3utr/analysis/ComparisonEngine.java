@@ -196,7 +196,7 @@ public final class ComparisonEngine {
 
     private void applyFdr(List<Result> rs) {
         // One gene family per reported group; no union of separate BH decisions.
-        // BY is deliberately conservative under arbitrary dependence.
+        // BH within each group, as in every other APAURA route.
         double[] p = new double[rs.size()]; Arrays.fill(p,Double.NaN);
         for (int i=0;i<rs.size();i++) {
             Result r=rs.get(i);
@@ -205,7 +205,7 @@ public final class ComparisonEngine {
                     || "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED".equals(r.distributionTest)))
                 p[i]=r.distributionPvalue;
         }
-        double[] q = org.apaura.stats.MultipleTesting.by(p);
+        double[] q = org.apaura.stats.MultipleTesting.bh(p);
         for (int i=0;i<rs.size();i++) {
             rs.get(i).qvalue=Double.NaN;
             rs.get(i).distributionQvalue=q[i];

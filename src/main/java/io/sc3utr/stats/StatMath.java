@@ -307,7 +307,7 @@ public final class StatMath {
     }
 
     public static boolean jsPermutationResolutionLimited(int a, int b, double alpha) {
-        return jsPermutationResolutionLimited(a,b,alpha,999);
+        return jsPermutationResolutionLimited(a,b,alpha,9999);
     }
 
     public static boolean jsPermutationResolutionLimited(int a, int b, double alpha, int draws) {

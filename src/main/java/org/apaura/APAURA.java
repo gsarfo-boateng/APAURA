@@ -632,7 +632,7 @@ public final class APAURA {
                 "  --min-tvd FLOAT              APAURA redistribution threshold [--min-delta]",
                 "  --wpi-threshold FLOAT        APAURA direction threshold [--min-delta]",
                 "  --fdr FLOAT                  [0.05]",
-                "  --distribution-permutations INT [999]",
+                "  --distribution-permutations INT [9999]",
                 "  --min-interaction FLOAT      [0.10]",
                 "  --no-interactions",
                 "",

@@ -135,11 +135,11 @@ public final class ExchangeableBulkInference {
             g.apaChange=Double.isFinite(g.compositionFdr)&&g.compositionFdr<=alpha&&Double.isFinite(g.apd)&&g.apd>=minEffect;
         }
         try(BufferedWriter w=Files.newBufferedWriter(new File(details,"exchangeable_dm_statistics.tsv").toPath(),StandardCharsets.UTF_8)){
-            w.write("gene_id\tlevel\thypothesis_id\tpvalue\tfdr_BY\tprecision\tmethod\tallocations\textreme\tminimum_p_bound\tstatus\n");
+            w.write("gene_id\tlevel\thypothesis_id\tpvalue\tfdr_BH\tprecision\tmethod\tallocations\textreme\tminimum_p_bound\tstatus\n");
             for(List<Test> family:Arrays.asList(genes,pas,events))for(Test t:family)
                 w.write(t.gene+"\t"+t.level+"\t"+t.id+"\t"+fmt(t.p)+"\t"+fmt(t.q)+"\t"+fmt(t.phi)+"\t"+t.method+"\t"+t.allocations+"\t"+t.extreme+"\t"+fmt(t.minP)+"\t"+status(t,alpha)+"\n");
         }
-        System.err.println("[APAURA] exchangeable DM-score reference: gene, PAS and mechanism BY families; exchangeability required; not a calibrated unequal-dispersion model");
+        System.err.println("[APAURA] exchangeable DM-score reference: gene, PAS and mechanism BH families; exchangeability required; not a calibrated unequal-dispersion model");
     }
     private static boolean belongs(SiteCluster s,String m){return m.equals(s.architectureRole)||("ALE+TUTR".equals(s.architectureRole)&&(m.equals("ALE")||m.equals("TUTR")));}
     private static int[] ints(List<Integer> a){int[] b=new int[a.size()];for(int i=0;i<b.length;i++)b[i]=a.get(i);return b;}
@@ -150,7 +150,7 @@ public final class ExchangeableBulkInference {
         t.phi=phi;if(!"ok".equals(reason)){t.status=reason;return;}if(x.length==0||x[0].length<2){t.status="insufficient_features";return;}
         t.assign(ExchangeableDm.test(x,labels,phi,20261213L+31L*t.gene.hashCode()+t.id.hashCode()));
     }
-    private static void adjust(List<Test> family){double[] p=new double[family.size()];for(int i=0;i<p.length;i++)p[i]=family.get(i).p;double[] q=MultipleTesting.by(p);for(int i=0;i<q.length;i++)family.get(i).q=q[i];}
+    private static void adjust(List<Test> family){double[] p=new double[family.size()];for(int i=0;i<p.length;i++)p[i]=family.get(i).p;double[] q=MultipleTesting.bh(p);for(int i=0;i<q.length;i++)family.get(i).q=q[i];}
     private static String status(Test t,double alpha){return Double.isFinite(t.minP)&&t.minP>alpha?"limited_permutation_resolution":t.status;}
     private static String fmt(double x){return Double.isFinite(x)?String.format(Locale.ROOT,"%.12g",x):"NA";}
 }

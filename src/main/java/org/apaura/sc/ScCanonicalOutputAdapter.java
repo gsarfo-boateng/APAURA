@@ -347,7 +347,7 @@ final class ScCanonicalOutputAdapter {
         info.put("statistical_validation", "PROVISIONAL: exchangeability required; interaction/context tests remain uncalibrated");
         info.put(
                 "canonical_pvalue_fdr",
-                "all eligible genes: replicated SAMPLE_LABEL_PERMUTATION_JS with BY within group; "
+                "all eligible genes: replicated SAMPLE_LABEL_PERMUTATION_JS with BH within group; "
                         + "Welch directional statistics are diagnostic only; "
                         + "TUTR and one-to-one ALE events use the corresponding gene test; otherwise NA; "
                         + "no minimum-q selection, no pooled fallback, no patient blocking"

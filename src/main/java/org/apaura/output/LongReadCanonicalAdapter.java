@@ -394,17 +394,17 @@ public final class LongReadCanonicalAdapter {
             info.put("gene_test", "dm-permutation");
             info.put("apa_summary_statistics_version", "exchangeable-dm-score-reference");
             info.put("apa_summary_pvalue", "DM score calibrated by biological-sample label permutation");
-            info.put("apa_summary_fdr", "Benjamini-Yekutieli within gene family");
+            info.put("apa_summary_fdr", "Benjamini-Hochberg within gene family");
             info.put("gene_statistical_scope", "requires exchangeable sample vectors; no unequal-dispersion or patient-blocking guarantee");
             info.put("gene_statistical_method", "pooled fixed-grid regularized precision; label-blind score scaling; exact <=20000, otherwise 9999 draws plus one");
             info.put("gene_test_eligibility", "all selected samples covered; label-invariant depth filter; two active features and two replicates per condition");
             info.put("gene_test_diagnostics", "details/exchangeable_dm_statistics.tsv; historical DM/BB retained as provisional diagnostics");
             info.put("apa_summary_number_sites", "all retained PAS");
             info.put("apa_summary_effect_size", "equal-weight sample mean retained-PAS APD");
-            info.put("gene_candidate_rule", "gene BY <= threshold and APD >= min_delta_pau, independent of mechanism calls");
-            info.put("event_statistical_scope", "conditional TUTR branch Bonferroni omnibus, conditional ALE family counts, IPA/internal exon vs rest; BY across gene-mechanism hypotheses");
-            info.put("site_statistical_scope", "marginal beta-binomial score using shared gene precision; prefilter denominator; BY across PAS");
-            info.put("changed_mechanisms_semantics", "independent mechanism family BY and mechanism effect threshold; not a gene-level FDR call");
+            info.put("gene_candidate_rule", "gene BH <= threshold and APD >= min_delta_pau, independent of mechanism calls");
+            info.put("event_statistical_scope", "conditional TUTR branch Bonferroni omnibus, conditional ALE family counts, IPA/internal exon vs rest; BH across gene-mechanism hypotheses");
+            info.put("site_statistical_scope", "marginal beta-binomial score using shared gene precision; prefilter denominator; BH across PAS");
+            info.put("changed_mechanisms_semantics", "independent mechanism family BH and mechanism effect threshold; not a gene-level FDR call");
             info.put("classification_support", "gene calls and mechanism calls use distinct declared hypothesis families");
             info.put("missing_statistics", "NA when ineligible; no asymptotic fallback");
         }
