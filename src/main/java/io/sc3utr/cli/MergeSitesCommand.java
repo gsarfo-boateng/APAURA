@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr.cli;
 import io.sc3utr.io.InputLoader;import io.sc3utr.model.PolyASite;import java.io.*;import java.nio.file.*;import java.util.*;
 public final class MergeSitesCommand{private static final class C{final List<PolyASite>m=new ArrayList<>();long center(){return Math.round(m.stream().mapToLong(PolyASite::position).average().getAsDouble());}Set<String>src(){Set<String>s=new TreeSet<>();for(PolyASite p:m)for(String q:p.sources().split(","))if(!q.trim().isEmpty())s.add(q.trim());return s;}}

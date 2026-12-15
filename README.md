@@ -1271,23 +1271,13 @@ A machine-readable citation is provided in:
 
 # License
 
-APAURA is distributed under the MIT License.
-
-See:
-
-[`LICENSE`](LICENSE)
-
----
-
-## License
-
 APAURA source code on the current development branch is distributed under the **GNU General Public License v3.0 only (GPL-3.0-only)**.
 
 You may use, study, modify, and redistribute APAURA under the terms of GPLv3. Distributed modified or derivative versions must comply with the GPLv3 source-code and licensing requirements.
 
 See [`LICENSE`](LICENSE).
 
-### Licensing history
+## Licensing history
 
 The previously published **APAURA v0.10.1** release was originally distributed under the MIT License. Rights already granted under that release remain governed by those terms.
 

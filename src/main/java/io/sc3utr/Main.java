@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr;
 import io.sc3utr.cli.*;
 import java.util.*;
 public final class Main {
-    public static final String VERSION="0.9.3-java8";
+    public static final String VERSION="0.9.4-java8+apaura";
     public static void main(String[] args){
         try { run(args); }
         catch(IllegalArgumentException e){System.err.println("ERROR: "+e.getMessage());System.exit(2);}
@@ -21,5 +24,5 @@ public final class Main {
         else if(cmd.equals("quantify"))new QuantifyCommand().run(r);
         else throw new IllegalArgumentException("Unknown command: "+args[0]);
     }
-    private static void help(){System.out.println("sc3UTR 0.9.3-java8 commands: gtf-sites, import-sites, merge-sites, quantify, reference, compare");}
+    private static void help(){System.out.println("sc3UTR "+VERSION+" commands: gtf-sites, import-sites, merge-sites, quantify, reference, compare");}
 }

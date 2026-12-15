@@ -26,7 +26,7 @@ All production Java sources compiled with the project's official full-source jav
 - Mechanism inference: independent hypotheses implemented for `dm-permutation`; historical and short-read routes still provisional. Genome-wide calibration and biological validation OPEN.
 - Log p/BH: improved in DM/BB raw-count paths; full legacy output coverage OPEN.
 - Short-read sampling model: OPEN.
-- Native plotting, Linux/other platforms, remote CI, protocol chemistry, complete benchmark reanalysis, source licensing/copyright: OPEN.
+- Native plotting, Linux/other platforms, remote CI, protocol chemistry, complete benchmark reanalysis: OPEN. Recovered sc3UTR source licensing/copyright: resolved (NOTICE.md).
 - Publication: BLOCKED. Manuscript deferred by user.
 
 Do not regenerate manuscript results or publish this candidate as a calibrated release. The verification script archives the exact source, tests, JVM/native outputs and checksums. Biological benchmark inputs are not included; the existing results are untouched.

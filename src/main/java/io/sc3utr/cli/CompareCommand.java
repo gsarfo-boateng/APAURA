@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr.cli;
 import io.sc3utr.analysis.*;import io.sc3utr.io.*;import io.sc3utr.model.*;import java.nio.file.*;import java.util.*;
 public final class CompareCommand{

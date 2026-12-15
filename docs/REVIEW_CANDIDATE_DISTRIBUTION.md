@@ -11,7 +11,7 @@ This is development source incorporating the independent-review repairs through 
 
 ## Validation and release boundary
 
-The author-reported full Maven, JVM and macOS native synthetic tests and selected table parity passed at checkpoint `971bf0a`. The build-only workflow repeats these tests on all four intended native targets and records the exact checkout, logs and checksums. It never creates a GitHub Release or a tag. Linux, Intel Mac, native plotting, full biological benchmark reanalysis, unequal-dispersion inference, genome-wide FDR/power, short-read sampling and protocol chemistry remain open until independently verified. Recovered-source copyright and redistribution authorization must be established before a public push or distribution. No manuscript claims have been updated.
+The author-reported full Maven, JVM and macOS native synthetic tests and selected table parity passed at checkpoint `971bf0a`. The build-only workflow repeats these tests on all four intended native targets and records the exact checkout, logs and checksums. It never creates a GitHub Release or a tag. Linux, Intel Mac, native plotting, full biological benchmark reanalysis, unequal-dispersion inference, genome-wide FDR/power, short-read sampling and protocol chemistry remain open until independently verified. Recovered-source copyright and redistribution: resolved on 2026-12-15. sc3UTR is the author's sole work and is distributed under GPL-3.0-only; see [NOTICE](../NOTICE.md). No manuscript claims have been updated.
 
 Build locally (GraalVM JDK 21, Maven, Python 3, samtools):
 

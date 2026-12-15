@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr.cli;
 import java.io.*;import java.nio.file.*;import java.util.*;
 public final class ImportSitesCommand{private static final class Site{final String id,gene,symbol,chr;final long pos;final char strand;Site(String id,String gene,String symbol,String chr,long pos,char strand){this.id=id;this.gene=gene;this.symbol=symbol;this.chr=chr;this.pos=pos;this.strand=strand;}}

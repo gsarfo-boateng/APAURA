@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr.architecture;
 
 import java.io.*;
@@ -16,7 +19,7 @@ import java.util.regex.Pattern;
  *   SINGLE_PAS, TUTR, ALE, MIXED, UNRESOLVED
  */
 public final class ArchitectureMain {
-    private static final String VERSION = "0.9.5-java8";
+    private static final String VERSION = "0.9.5-java8+apaura";
     private static final List<String> ARCH_CLASSES = Arrays.asList(
             "SINGLE_PAS", "TUTR", "ALE", "MIXED", "UNRESOLVED");
     private static final Set<String> RESULT_BASENAMES = new LinkedHashSet<String>(Arrays.asList(

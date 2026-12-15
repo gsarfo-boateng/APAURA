@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 George Boateng-Sarfo
+// sc3UTR single-cell engine, integrated into APAURA; see NOTICE.md.
 package io.sc3utr.io;
 import io.sc3utr.analysis.*;import java.io.*;import java.nio.file.*;import java.util.*;
 public final class UnifiedWriter{private UnifiedWriter(){}private static final String HEADER=String.join("\t","record_type","analysis_mode","group1","group2","condition_a","condition_b","gene_id","gene_symbol","chrom","strand","n_sites","pas_sources","max_pas_source_support","n_condition_a_samples","n_condition_b_samples","condition_a_total","condition_b_total","condition_a_dui","condition_b_dui","delta_dui","condition_a_utr_index","condition_b_utr_index","delta_utr_index","reference_deviation","js_divergence","entropy_change","dominant_site_a","dominant_site_b","dominant_site_switch","primary_pvalue","primary_qvalue","distribution_pvalue","distribution_qvalue","interaction_effect","interaction_pvalue","interaction_qvalue","context_delta","specificity_score","classification","specificity_class");
