@@ -45,6 +45,9 @@ jobs:
 
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
+      - name: Install samtools (paired-end collation tests)
+        run: sudo apt-get update && sudo apt-get install -y samtools
+
       - name: Build APAURA native image
         run: |
           mvn -B clean package -Pnative

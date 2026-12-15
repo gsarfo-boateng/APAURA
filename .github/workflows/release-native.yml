@@ -30,6 +30,9 @@ jobs:
           mvn --version
           native-image --version
 
+      - name: Install samtools (paired-end collation tests)
+        run: sudo apt-get update && sudo apt-get install -y samtools
+
       - name: Full Maven build and tests
         run: mvn clean package
 

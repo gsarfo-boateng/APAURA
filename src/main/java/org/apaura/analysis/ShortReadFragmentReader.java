@@ -54,6 +54,13 @@ final class ShortReadFragmentReader implements Closeable {
         this.reader=reader;this.temporary=temporary;this.paired=paired;this.minMapq=minMapq;
         this.keepDuplicates=keepDuplicates;this.library=library;this.source=source;
     }
+    private static volatile String samtoolsExecutable = "samtools";
+    /** samtools used to collate paired-end input by QNAME; set from short-read --samtools. */
+    static void setSamtoolsExecutable(String executable) {
+        if (executable == null || executable.trim().isEmpty()) throw new IllegalArgumentException("--samtools must name an executable");
+        samtoolsExecutable = executable;
+    }
+    static String samtoolsExecutable() { return samtoolsExecutable; }
     static ShortReadFragmentReader open(String path,int minMapq,boolean keepDuplicates,String library) throws IOException {
         String mode=library==null?"unstranded":library.toLowerCase(Locale.ROOT);
         if (!(mode.equals("unstranded")||mode.equals("forward")||mode.equals("secondstrand")||mode.equals("fr-secondstrand")||mode.equals("reverse")||mode.equals("firststrand")||mode.equals("fr-firststrand")))
@@ -73,11 +80,11 @@ final class ShortReadFragmentReader implements Closeable {
             System.err.println("[APAURA] paired-end input: collating QNAME using samtools: "+path+" temp="+dir);
             Process process;
             try {
-                process=new ProcessBuilder("samtools","collate","-o",bam.toString(),
+                process=new ProcessBuilder(samtoolsExecutable,"collate","-o",bam.toString(),
                     new java.io.File(path).getAbsolutePath(),dir.resolve("spill").toString())
                     .inheritIO().start();
             } catch (IOException e) {
-                throw new IOException("Paired-end short-read analysis requires samtools collate on PATH: "+path,e);
+                throw new IOException("Paired-end short-read analysis requires samtools collate ("+samtoolsExecutable+"; set --samtools FILE): "+path,e);
             }
             try {
                 if (process.waitFor()!=0) throw new IOException("samtools collate failed: "+path);

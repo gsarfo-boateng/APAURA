@@ -180,7 +180,7 @@ public final class APAURA {
                 return;
             case "short-read": case "run-short":
                 args.validate(command,
-                        "case control fdr gtf ipa-window library min-ale-switch min-delta-pau min-informative-replicates min-ipa-delta min-mapq min-sample-evidence min-segment-length mode novel-cluster-distance novel-min-depth novel-min-drop novel-min-replicates novel-window out pas-merge-distance samples terminal-anchor-tolerance wpi-threshold",
+                        "case control fdr gtf ipa-window library min-ale-switch min-delta-pau min-informative-replicates min-ipa-delta min-mapq min-sample-evidence min-segment-length mode novel-cluster-distance novel-min-depth novel-min-drop novel-min-replicates novel-window out pas-merge-distance samples samtools terminal-anchor-tolerance wpi-threshold",
                         "keep-duplicates no-ipa novel-tutr-pas write-diagnostics write-per-sample");
                 return;
             case "rbp-enrich":
@@ -335,6 +335,7 @@ public final class APAURA {
             );
         }
 
+        ShortReadPipeline.setSamtoolsExecutable(args.get("samtools", "samtools"));
         ShortReadPipeline.run(
                 args.require("samples"),
                 args.require("gtf"),
@@ -815,6 +816,7 @@ public final class APAURA {
                 "  --library MODE            unstranded|forward|reverse [unstranded]",
                 "  --min-mapq INT            minimum mapping quality [10]",
                 "  --keep-duplicates         retain duplicate-marked reads",
+                "  --samtools FILE           samtools for paired-end QNAME collation [samtools]",
                 "  --terminal-anchor-tolerance INT [5]",
                 "  --pas-merge-distance INT  merge nearby annotated PAS [24]",
                 "  --min-segment-length INT  minimum coverage segment length [30]",

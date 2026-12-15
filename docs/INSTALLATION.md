@@ -1,6 +1,6 @@
 # Installation
 
-> **Review candidate:** Native source-backed bulk and single-cell commands do not require Java. JVM builds require Java; alignment streams and paired-read processing require samtools; plotting requires R. See [candidate build instructions](REVIEW_CANDIDATE_DISTRIBUTION.md). The historical released packages are unchanged.
+> **Review candidate:** Native source-backed bulk and single-cell commands do not require Java. JVM builds require Java; alignment streams and paired-read processing require samtools (point `short-read --samtools FILE` at a copy that is not on PATH); plotting requires R. Building from source runs the test suite; without samtools the paired-end collation tests are skipped rather than failed. See [candidate build instructions](REVIEW_CANDIDATE_DISTRIBUTION.md). The historical released packages are unchanged.
 
 
 ## Core requirements

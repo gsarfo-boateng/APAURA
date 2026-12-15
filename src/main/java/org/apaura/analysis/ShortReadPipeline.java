@@ -27,6 +27,11 @@ import java.util.Set;
 
 /** End-to-end conventional RNA-seq APA pipeline. */
 public final class ShortReadPipeline {
+
+    /** samtools used to collate paired-end input by QNAME (short-read --samtools). */
+    public static void setSamtoolsExecutable(String executable) {
+        ShortReadFragmentReader.setSamtoolsExecutable(executable);
+    }
     private ShortReadPipeline() {
     }
 
