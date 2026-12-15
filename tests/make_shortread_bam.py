@@ -13,6 +13,14 @@ def bgzf_block(data):
     footer=struct.pack('<II',binascii.crc32(data)&0xffffffff,len(data)&0xffffffff)
     return hdr+comp+footer
 
+def bgzf_payload(data):
+    out=bytearray(); i=0
+    while i<len(data):
+        if data[i:i+4]!=b'\x1f\x8b\x08\x04': raise ValueError('not BGZF')
+        bsize=struct.unpack('<H',data[i+16:i+18])[0]+1
+        out+=zlib.decompress(data[i+18:i+bsize-8],-15); i+=bsize
+    return bytes(out)
+
 EOF_BLOCK=bytes.fromhex('1f8b08040000000000ff0600424302001b0003000000000000000000')
 
 def cigar_words(cigar):
@@ -40,6 +48,14 @@ def make_bam(sam_path,bam_path):
         body=struct.pack('<iiIIiiii',0,pos0,bin_mq_nl,flag_nc,lseq,-1,-1,0)+rn
         body+=b''.join(struct.pack('<I',x) for x in words)+encode_seq(seq)+bytes(max(0,ord(ch)-33) for ch in qual)
         raw+=struct.pack('<i',len(body))+body
+    # Compressed bytes differ across zlib builds; rewrite only when the BAM
+    # payload changes, so running the tests leaves tracked examples clean.
+    if bam_path.exists():
+        try:
+            if bgzf_payload(bam_path.read_bytes()) == raw:
+                return
+        except (zlib.error, ValueError):
+            pass
     bam_path.write_bytes(bgzf_block(raw)+EOF_BLOCK)
 
 for stem in ['control1','control2','treated1','treated2']:

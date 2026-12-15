@@ -44,6 +44,20 @@ class Phase1RegressionTest {
         Path gtf = write("empty.gtf", "# no annotation records\n");
         assertThrows(IOException.class, () -> GtfAnnotation.load(gtf.toString()));
     }
+    @Test void rejectsGff3() throws Exception {
+        Path gff = write("host.gff3", "##gff-version 3\n"
+            + "chr1\ttest\tgene\t101\t1000\t.\t+\t.\tID=gene:HOST\n"
+            + "chr1\ttest\tmRNA\t101\t1000\t.\t+\t.\tID=tx:HT;Parent=gene:HOST\n"
+            + "chr1\ttest\texon\t901\t1000\t.\t+\t.\tParent=tx:HT\n");
+        assertThrows(IOException.class, () -> GtfAnnotation.load(gff.toString()));
+    }
+    @Test void duplicateHardLinkInputRejected() throws Exception {
+        Path a = write("a.sam", "");
+        Files.createLink(dir.resolve("b.sam"), a);
+        Path s = write("samples.tsv", "sample\tcondition\tpath\nS1\tCTRL\ta.sam\nS2\tU1\tb.sam\n");
+        IOException e = assertThrows(IOException.class, () -> SampleSheet.read(s.toString()));
+        assertTrue(e.getMessage().contains("Duplicate input"), e.getMessage());
+    }
     @Test void duplicateSampleNamesRejected() throws Exception {
         write("a.sam", ""); write("b.sam", "");
         Path s = write("samples.tsv", "sample\tcondition\tpath\nS1\tCTRL\ta.sam\nS1\tU1\tb.sam\n");
