@@ -385,7 +385,7 @@ public final class LongReadCanonicalAdapter {
 
         info.put("statistical_validation", "PROVISIONAL; independent genome-wide and biological validation pending");
         if (siteLrtDiagnosticOnly) {
-            info.put("site_statistical_scope", "beta-binomial site LRT is diagnostic only (liberal at small n): canonical site and event pvalue/fdr are NA, status diagnostic_only; values in details/apa_sites.tsv and details/apa.tsv");
+            info.put("site_statistical_scope", "beta-binomial site LRT is diagnostic only (liberal at small n): canonical site and event pvalue/fdr are NA; values in details/apa_sites.tsv and details/apa.tsv");
             info.put("event_statistical_scope", "no calibrated event-level test in this route; use --gene-test dm-permutation for permutation-calibrated mechanism tests");
             info.put("changed_mechanisms_semantics", "NA in canonical tables: legacy calls gated on the beta-binomial site LRT are in details/apa.tsv");
             info.put("classification_support", "canonical calls rest on the gene test only; apa_direction and effect sizes are descriptive thresholds, not tests");
