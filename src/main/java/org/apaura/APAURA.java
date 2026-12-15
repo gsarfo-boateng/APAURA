@@ -322,7 +322,7 @@ public final class APAURA {
                 args.getDouble("min-ale-switch", 0.10),
                 args.getDouble("min-ipa-delta", 0.10),
                 args.getDouble("min-tutr-shift", 0.10),
-                args.get("gene-test", args.get("input-format", defaultInputFormat).toLowerCase(java.util.Locale.ROOT).startsWith("3seq:") ? "ks" : "permutation")
+                args.get("gene-test", args.get("input-format", defaultInputFormat).toLowerCase(java.util.Locale.ROOT).startsWith("3seq:") ? "moderated-dm" : "permutation")
         );
     }
 
@@ -911,6 +911,9 @@ public final class APAURA {
                 "  --min-ale-switch FLOAT    minimum ALE branch switch [0.10]",
                 "  --fdr FLOAT               FDR threshold [0.05]",
                 "  --wpi-threshold FLOAT     shortening/lengthening threshold [0.10]",
+                "  --gene-test moderated-dm|dm-permutation [moderated-dm; provisional]",
+                "                            moderated-dm: asymptotic moderated DM LRT, liberal at",
+                "                            small n; dm-permutation: sample-label permutation",
                 "  --min-internal-exon-delta FLOAT [0.10]",
                 "  --min-ipa-delta FLOAT     IPA gain/loss threshold [0.10]",
                 "  --min-tutr-shift FLOAT    TUTR shift threshold [0.10]",

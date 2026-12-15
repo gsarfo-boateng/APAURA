@@ -151,11 +151,18 @@ public final class DirectApaPipeline {
     ) throws Exception {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
+        // run-3seq's historical default is the moderated DM LRT, carried internally as "ks".
+        if ("moderated-dm".equals(geneTest)) {
+            if (!threePrimeSeq) throw new IllegalArgumentException("--gene-test moderated-dm applies to run-3seq only");
+            geneTest = "ks";
+        } else if (threePrimeSeq && "ks".equals(geneTest)) {
+            System.err.println("[APAURA] WARNING: run-3seq --gene-test ks is a deprecated alias of moderated-dm");
+        }
         if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest) && !"permutation".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
             throw new IllegalArgumentException("--gene-test must be permutation, ks (descriptive only), common-dm, or dm-permutation");
         }
         if (threePrimeSeq && !"ks".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
-            throw new IllegalArgumentException("run-3seq accepts dm-permutation or the historical moderated DM default");
+            throw new IllegalArgumentException("run-3seq accepts --gene-test moderated-dm (default) or dm-permutation");
         }
         if (!threePrimeSeq && "ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
