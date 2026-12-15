@@ -45,29 +45,23 @@ public final class MathUtil {
                 - logGamma(n - k + 1.0);
     }
 
+    /**
+     * Complementary error function via the regularized upper incomplete
+     * gamma tail: erfc(x) = P(chi-square_1 > 2x^2) for x >= 0. Replaces a
+     * 1e-7 rational approximation so p-values and log p-values agree.
+     */
     public static double erfc(double x) {
-        double absoluteX = Math.abs(x);
-        double t = 1.0 / (1.0 + 0.5 * absoluteX);
-        double approximation = t * Math.exp(
-                -absoluteX * absoluteX
-                        - 1.26551223
-                        + t * (1.00002368
-                        + t * (0.37409196
-                        + t * (0.09678418
-                        + t * (-0.18628806
-                        + t * (0.27886807
-                        + t * (-1.13520398
-                        + t * (1.48851587
-                        + t * (-0.82215223
-                        + t * 0.17087277))))))))
-        );
-        return x >= 0.0 ? approximation : 2.0 - approximation;
+        if (Double.isNaN(x)) return Double.NaN;
+        if (x < 0.0) return 2.0 - erfc(-x);
+        if (x == 0.0) return 1.0;
+        return Math.exp(DirichletMultinomial.logChiSquareSurvival(2.0 * x * x, 1));
     }
 
     public static double chiSquare1Survival(double statistic) {
         if (statistic <= 0.0) {
             return 1.0;
         }
-        return erfc(Math.sqrt(statistic / 2.0));
+        // Same tail as the log-space p used for BH, so p and q stay consistent.
+        return Math.exp(DirichletMultinomial.logChiSquareSurvival(statistic, 1));
     }
 }
