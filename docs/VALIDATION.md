@@ -172,7 +172,9 @@ IPA remains a separate termination mechanism.
 ## Mechanism-specific support acceptance
 
 A mechanism can enter `changed_mechanisms` only when both its effect threshold
-and mechanism-specific statistical support are satisfied.
+and mechanism-specific statistical support are satisfied. In the canonical tables
+this column is `NA` unless `--gene-test dm-permutation` supplies calibrated
+mechanism tests; the beta-binomial-gated calls stay in `details/apa.tsv`.
 
 ```text
 TUTR -> significant TUTR or ALE+TUTR site/event support

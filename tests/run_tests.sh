@@ -59,8 +59,8 @@ $h["gene_id"] == "GENE1" &&
 $h["apa_architecture"] == "TUTR" &&
 $h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"] == "shortening" &&
-$h["changed_mechanisms"] == "TUTR" &&
-$h["primary_mechanism"] == "TUTR" &&
+$h["changed_mechanisms"] == "NA" &&
+$h["primary_mechanism"] == "NA" &&
 $h["number_sites"] == "2" &&
 ($h["effect_size"] + 0) > 0.549999 &&
 ($h["effect_size"] + 0) < 0.550001 {
@@ -87,7 +87,7 @@ NR == 1 {
 }
 $h["gene_id"] == "GENE1" &&
 $h["mechanism"] == "TUTR" &&
-$h["fdr"] != "NA" && ($h["fdr"] + 0) <= 0.05 &&
+$h["pvalue"] == "NA" && $h["fdr"] == "NA" &&
 $h["apa_direction"] == "shortening" &&
 $h["number_sites"] == "2" &&
 ($h["effect_size"] + 0) > 0.549999 &&
@@ -101,6 +101,10 @@ END {
 # Legacy-rich diagnostics are preserved under details/.
 grep -q $'0.550000\t-0.550000' tests/out_direct/details/apa.tsv
 grep -q 'ks_fdr' tests/out_direct/details/apa.tsv
+# Beta-binomial site p/FDR: NA in canonical tables, kept under details/.
+awk -F'\t' 'NR>1 && ($(NF-1)!="NA" || $NF!="NA") {bad=1} END {exit bad}' tests/out_direct/apa_sites.tsv
+grep -q 'site_statistical_scope=beta-binomial site LRT is diagnostic only' tests/out_direct/run_info.txt
+test "$(awk -F'\t' 'NR==1{for(i=1;i<=NF;i++)h[$i]=i;next} $h["site_id"]=="PAS0000001"{print $h["fdr"]}' tests/out_direct/details/apa_sites.tsv)" != NA
 apaura ends --bam tests/synthetic.bam --out tests/synthetic.ends.tsv
 grep -q $'chr1\t699\t700' tests/synthetic.ends.tsv
 grep -q $'chr1\t899\t900' tests/synthetic.ends.tsv
@@ -337,8 +341,8 @@ $h["gene_id"]=="TUTR1" &&
 $h["apa_architecture"]=="TUTR" &&
 $h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"]=="shortening" &&
-$h["changed_mechanisms"]=="TUTR" &&
-$h["primary_mechanism"]=="TUTR" {
+$h["changed_mechanisms"]=="NA" &&
+$h["primary_mechanism"]=="NA" {
     found=1
 }
 END { exit(found ? 0 : 1) }
@@ -351,7 +355,7 @@ NR==1 {
 }
 $h["gene_id"]=="TUTR1" &&
 $h["mechanism"]=="TUTR" &&
-$h["fdr"] != "NA" && ($h["fdr"] + 0) <= 0.05 &&
+$h["pvalue"] == "NA" && $h["fdr"] == "NA" &&
 $h["apa_direction"]=="shortening" {
     found=1
 }

@@ -107,6 +107,10 @@ public final class LongReadCanonicalAdapter {
     ) throws IOException {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
+        // The beta-binomial site LRT is liberal at small n (null rejection
+        // 0.08-0.20 at nominal 0.05 for 2-5 replicates). Outside dm-permutation
+        // its p/FDR and the calls gated on them stay in details/ only.
+        boolean siteLrtDiagnosticOnly = !"dm-permutation".equals(geneTest);
 
         Map<String, List<SiteCluster>> sitesByGene = groupSites(retainedSites);
         Map<String, List<DifferentialApa.SiteResult>> testsByGene =
@@ -141,7 +145,8 @@ public final class LongReadCanonicalAdapter {
                     geneTests,
                     metrics,
                     threePrimeSeq,
-                    geneTest
+                    geneTest,
+                    siteLrtDiagnosticOnly
             ));
 
             for (String mechanism : EVENT_MECHANISMS) {
@@ -157,13 +162,14 @@ public final class LongReadCanonicalAdapter {
                         metrics,
                         mechanism,
                         mechanismSites,
-                        geneTests
+                        geneTests,
+                        siteLrtDiagnosticOnly
                 ));
             }
         }
 
         for (DifferentialApa.SiteResult result : differential.sites) {
-            siteRows.add(siteRow(result));
+            siteRows.add(siteRow(result, siteLrtDiagnosticOnly));
         }
 
         CanonicalOutputWriter.writeApa(
@@ -378,6 +384,12 @@ public final class LongReadCanonicalAdapter {
         }
 
         info.put("statistical_validation", "PROVISIONAL; independent genome-wide and biological validation pending");
+        if (siteLrtDiagnosticOnly) {
+            info.put("site_statistical_scope", "beta-binomial site LRT is diagnostic only (liberal at small n): canonical site and event pvalue/fdr are NA, status diagnostic_only; values in details/apa_sites.tsv and details/apa.tsv");
+            info.put("event_statistical_scope", "no calibrated event-level test in this route; use --gene-test dm-permutation for permutation-calibrated mechanism tests");
+            info.put("changed_mechanisms_semantics", "NA in canonical tables: legacy calls gated on the beta-binomial site LRT are in details/apa.tsv");
+            info.put("classification_support", "canonical calls rest on the gene test only; apa_direction and effect sizes are descriptive thresholds, not tests");
+        }
         if ("dm-permutation".equals(geneTest)) {
             info.put("gene_test", "dm-permutation");
             info.put("apa_summary_statistics_version", "exchangeable-dm-score-reference");
@@ -408,14 +420,15 @@ public final class LongReadCanonicalAdapter {
             List<DifferentialApa.SiteResult> tests,
             ArchitectureAnalysis.Metrics metrics,
             boolean threePrimeSeq,
-            String geneTest
+            String geneTest,
+            boolean siteLrtDiagnosticOnly
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
 
         String[] span = span(sites);
         SiteCluster first = sites.get(0);
-        String primary = primaryMechanism(gene, tests);
+        String primary = siteLrtDiagnosticOnly ? "NA" : primaryMechanism(gene, tests);
 
         row.put("chrom", first.chrom);
         row.put("start", span[0]);
@@ -427,7 +440,7 @@ public final class LongReadCanonicalAdapter {
         row.put("apa_architecture", gene.apaType);
         row.put("apa_change", gene.apaChange ? "yes" : "no");
         row.put("apa_direction", gene.apaDirection);
-        row.put("changed_mechanisms", gene.changedMechanisms);
+        row.put("changed_mechanisms", siteLrtDiagnosticOnly ? "NA" : gene.changedMechanisms);
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
@@ -468,7 +481,8 @@ public final class LongReadCanonicalAdapter {
             ArchitectureAnalysis.Metrics metrics,
             String mechanism,
             List<SiteCluster> sites,
-            List<DifferentialApa.SiteResult> tests
+            List<DifferentialApa.SiteResult> tests,
+            boolean siteLrtDiagnosticOnly
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
@@ -486,8 +500,14 @@ public final class LongReadCanonicalAdapter {
         row.put("event_id", gene.geneId + "|" + mechanism);
         row.put("mechanism", mechanism);
         row.put("number_sites", Integer.toString(sites.size()));
-row.put("apa_direction", mechanismDirection(gene, mechanism));
+        row.put("apa_direction", mechanismDirection(gene, mechanism));
         row.put("effect_size", fmt(mechanismEffect(gene, metrics, mechanism)));
+        if (siteLrtDiagnosticOnly && !gene.independentMechanismInference) {
+            row.put("pvalue", "NA");
+            row.put("fdr", "NA");
+            row.put("status", "diagnostic_only");
+            return row;
+        }
         row.put(
                 "pvalue",
                 fmt(gene.independentMechanismInference ? gene.mechanismPvalues.getOrDefault(mechanism,Double.NaN) : minSiteStatistic(tests, mechanism, false))
@@ -502,7 +522,8 @@ row.put("apa_direction", mechanismDirection(gene, mechanism));
     }
 
     private static Map<String, String> siteRow(
-            DifferentialApa.SiteResult result
+            DifferentialApa.SiteResult result,
+            boolean siteLrtDiagnosticOnly
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
@@ -529,9 +550,9 @@ row.put("apa_direction", mechanismDirection(gene, mechanism));
         row.put("control_usage", fmt(result.controlPau));
         row.put("case_usage", fmt(result.casePau));
         row.put("delta_usage", fmt(result.delta));
-        row.put("pvalue", fmt(result.p));
-        row.put("fdr", fmt(result.q));
-        row.put("status", result.status);
+        row.put("pvalue", siteLrtDiagnosticOnly ? "NA" : fmt(result.p));
+        row.put("fdr", siteLrtDiagnosticOnly ? "NA" : fmt(result.q));
+        row.put("status", siteLrtDiagnosticOnly ? "diagnostic_only" : result.status);
 
         return row;
     }

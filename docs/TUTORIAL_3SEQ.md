@@ -264,20 +264,21 @@ status
 
 ## 10. Recommended interpretation
 
-Start with:
+Start with the gene-level test in `apa.tsv`:
 
 ```text
-apa_change == yes
 fdr <= 0.05
+effect_size >= --min-delta-pau
 ```
 
 Then inspect:
 
 - `effect_size` for magnitude;
 - `apa_direction` for direction;
-- `changed_mechanisms` and `primary_mechanism`;
-- `apa_sites.tsv` for individual PAS;
-- `apa_events.tsv` for mechanism-level detail.
+- `changed_mechanisms` and `primary_mechanism` (`NA` unless `--gene-test dm-permutation`);
+- `apa_sites.tsv` for individual PAS (site `pvalue`/`fdr` are `NA` unless `dm-permutation`);
+- `apa_events.tsv` for mechanism-level detail;
+- `details/apa_sites.tsv` and `details/apa.tsv` for the exploratory beta-binomial site test and the calls gated on it.
 
 ## 11. Current limitations
 
