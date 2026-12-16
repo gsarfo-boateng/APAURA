@@ -15,6 +15,11 @@ import java.util.Random;
  * bootstrap draw simulates under a phi drawn from that posterior, so the null
  * distribution carries the uncertainty of phi instead of a single plug-in value.
  * A fitted-null (not exact composite-null) bootstrap; no chi-square fallback.
+ *
+ * Calibration in simulation (fresh null genes, unequal dispersion, B = 199, 2,000 genes each):
+ * 5.8% rejected at 0.05 with 3 replicates per condition, 5.0% with 6, but 9.0% with 2, because
+ * the per-condition precision likelihood overstates precision from two samples. Use at least
+ * 3 replicates per condition, and enforce that when the kernel is wired into a command.
  */
 public final class ModeratedDmBootstrap {
     private ModeratedDmBootstrap() {}
