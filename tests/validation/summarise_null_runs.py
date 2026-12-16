@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Summarise ModeratedDmBootstrapDiagnostics null runs written by run_6v6_check.sh.
+"""Summarise ModeratedDmBootstrapDiagnostics null runs written by run_null_check.sh.
 
-Reads OUT/oracle_<stream>.tsv and OUT/trained_<stream>.tsv (same genes in both modes),
-prints false-positive rates with exact 95% intervals, rates by quarter of true precision,
-a paired comparison of trained versus oracle, and the two pre-registered decisions.
-Standard library only.
+Reads OUT/oracle_<stream>.tsv and OUT/trained_<stream>.tsv (same genes in both modes) and
+OUT/settings.tsv (design; absent in runs of the original run_6v6_check.sh, which were 6v6 disp).
+Prints false-positive rates with exact 95% intervals, rates by quarter of true precision,
+a paired comparison of trained versus oracle, and a verdict for each mode. Standard library only.
 
     python3 tests/validation/summarise_null_runs.py OUT
 """
@@ -66,7 +66,29 @@ def read(out, mode):
     return rows
 
 
+SCENARIOS = {"equal": "equal dispersion and depth", "depth": "unequal depth", "disp": "unequal dispersion"}
+
+
+def settings(out):
+    path = os.path.join(out, "settings.tsv")
+    if not os.path.exists(path):
+        return {"n": "6", "scenario": "disp", "draws": "199"}
+    with open(path) as fh:
+        return dict(line.rstrip("\n").split("\t", 1) for line in fh if "\t" in line)
+
+
+def verdict(rate, lo, hi, tail):
+    """Same rule for both modes, fixed before any run with this script."""
+    if tail < 0.01:
+        return f"ABOVE NOMINAL: {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}] excludes 0.05."
+    if hi <= 0.0714:
+        return f"CONSISTENT WITH 0.05: {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}]."
+    return f"INCONCLUSIVE: {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}]. Run more streams."
+
+
 def main(out):
+    cfg = settings(out)
+    design = f"{cfg['n']}v{cfg['n']} {SCENARIOS.get(cfg['scenario'], cfg['scenario'])}"
     data = {mode: read(out, mode) for mode in ("oracle", "trained")}
     if not data["oracle"] or not data["trained"]:
         sys.exit(f"no oracle_*.tsv / trained_*.tsv in {out}")
@@ -78,7 +100,7 @@ def main(out):
     def quarter(phi):
         return sum(phi >= e for e in edges)
 
-    print("6v6 unequal dispersion, fresh null genes (streams 1..), B = 199")
+    print(f"{design}, fresh null genes (streams 1..), B = {cfg['draws']}")
     print(f"genes with a p-value in both modes: {len(shared)}\n")
     print("mode     genes  reject@0.05  rate    exact 95% CI      P(rate<=0.05)  reject@0.01  quarters, lowest precision first")
     decisions = {}
@@ -103,22 +125,17 @@ def main(out):
     paired = upper_tail(b, b + c, 0.5) if b + c else 1.0
     print(f"\npaired, same genes: rejected by trained only {b}, by oracle only {c}; one-sided exact p (trained > oracle) = {paired:.3g}")
 
-    rate, lo, hi, tail = decisions["oracle"]
-    print("\nDecision 1, bootstrap null model (oracle: true precision given):")
-    if tail < 0.01:
-        print(f"  EXCESS IS REAL: oracle rate {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}] excludes 0.05.")
-        print("  Fix the null model or the nested generator under unequal dispersion before the prior.")
-    elif hi <= 0.0714:
-        print(f"  CONSISTENT WITH NOMINAL: oracle rate {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}].")
-        print("  The 400-gene 0.072 was noise; the bootstrap itself is calibrated here.")
-    else:
-        print(f"  INCONCLUSIVE: oracle rate {rate:.4f}, 95% CI [{lo:.4f}, {hi:.4f}]. Run more streams.")
-    print("Decision 2, precision estimation (trained prior versus true precision):")
+    print("\nVerdicts")
+    print("  Bootstrap null model (oracle, true precision given):  " + verdict(*decisions["oracle"]))
+    print("  Kernel as used (trained prior):                       " + verdict(*decisions["trained"]))
     if paired < 0.05 and b > c:
-        print("  THE PRIOR ADDS FALSE POSITIVES: fix the prior (smoother, heavier low-precision tail).")
+        print(f"  Cost of estimating precision: trained rejects more than oracle "
+              f"({decisions['trained'][0] - decisions['oracle'][0]:+.4f}, paired p = {paired:.3g}).")
     else:
-        print("  No significant excess from the trained prior at 6v6.")
-    print("Rules fixed before the run: decision 1 'real' if P(rate<=0.05) < 0.01; decision 2 if paired p < 0.05 with trained > oracle.")
+        print("  Cost of estimating precision: no significant difference between trained and oracle.")
+    print("Rules: 'above nominal' if P(rate<=0.05) < 0.01; 'consistent' if the CI upper limit <= 0.0714;")
+    print("       otherwise inconclusive. Trained above nominal with oracle consistent: the prior is the cause.")
+    print("       Both above nominal: the bootstrap null model is the cause, not the prior.")
 
 
 if __name__ == "__main__":
