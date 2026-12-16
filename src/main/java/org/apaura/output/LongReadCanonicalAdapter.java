@@ -408,6 +408,7 @@ public final class LongReadCanonicalAdapter {
             info.put("classification_support", "gene calls and mechanism calls use distinct declared hypothesis families");
             info.put("missing_statistics", "NA when ineligible; no asymptotic fallback");
         }
+        info.put("apa_change_semantics", "apa_change in details/apa.tsv and details/apa_architecture.tsv follows gene_candidate_rule in every route (no gene FDR means no); site-derived mechanism calls are reported separately in changed_mechanisms");
         CanonicalOutputWriter.writeRunInfo(
                 new File(outputDirectory, "run_info.txt"),
                 info

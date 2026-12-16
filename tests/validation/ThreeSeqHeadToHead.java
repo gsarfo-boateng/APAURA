@@ -43,7 +43,7 @@ public final class ThreeSeqHeadToHead {
         for (int i = 0; i < genes; i++) {
             int k = x[i][0].length;
             int[][] bins = new int[k][1]; for (int j = 0; j < k; j++) bins[j][0] = j;
-            ModeratedDmBootstrap.Result boot = ModeratedDmBootstrap.test(x[i], g, bins, prior, draws, seed[i]);
+            ModeratedDmBootstrap.Result boot = ModeratedDmBootstrap.test(x[i], g, bins, prior, draws, seed[i], 2);
             ModeratedDirichletMultinomial.Result dm = batch.get("g" + i);
             double pDefault = dm == null || !dm.converged ? Double.NaN : dm.pvalue;
             System.out.printf(Locale.ROOT, "%d\t%s\t%d\t%.4f\t%.4f\t%.6g\t%.6g%n",

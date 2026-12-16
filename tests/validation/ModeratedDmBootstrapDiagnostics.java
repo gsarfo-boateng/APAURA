@@ -39,7 +39,7 @@ public final class ModeratedDmBootstrapDiagnostics {
             int[][] x = ModeratedDmBootstrapPilot.data(rng, n, unequal, depth, false, k, t);
             int[][] bins = new int[k][1]; for (int j = 0; j < k; j++) bins[j][0] = j;
             ModeratedDmBootstrap.Prior prior = oracle ? ModeratedDmBootstrap.fixedPrecision(t[1], t[0]) : trained;
-            ModeratedDmBootstrap.Result r = ModeratedDmBootstrap.test(x, g, bins, prior, draws, rng.nextLong());
+            ModeratedDmBootstrap.Result r = ModeratedDmBootstrap.test(x, g, bins, prior, draws, rng.nextLong(), 2);
             phiTrue[i] = t[0]; p[i] = r.p;
             System.out.printf(Locale.ROOT, "%d\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t%.6g%n", i, k, t[1], t[0], r.phi0, r.phi1, r.p);
         }

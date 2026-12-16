@@ -555,6 +555,18 @@ public final class DifferentialApa {
         }
     }
 
+    /**
+     * Gene-level APA call from the gene test alone: finite gene FDR at or below
+     * {@code fdr} and APD at or above {@code minEffect}. Site-derived mechanism
+     * calls are left untouched in {@code changedMechanisms}.
+     */
+    public static void applyGeneCandidateRule(List<GeneResult> genes, double fdr, double minEffect) {
+        for (GeneResult gene : genes) {
+            gene.apaChange = Double.isFinite(gene.compositionFdr) && gene.compositionFdr <= fdr
+                    && Double.isFinite(gene.apd) && gene.apd >= minEffect;
+        }
+    }
+
     private static void applyGeneFdr(
             List<GeneResult> genes,
             double effect,

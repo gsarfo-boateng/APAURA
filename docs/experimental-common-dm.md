@@ -7,8 +7,9 @@ For common-dm, `apa.tsv` contains overall APD, number of retained PAS,
 and the common-precision DM likelihood-ratio p-value and BH FDR. A gene
 candidate is defined by finite FDR <= the configured FDR threshold and
 APD >= `--min-delta-pau`, independently of the mechanism calls. The latter
-remain the existing site-derived evidence. `details/apa.tsv` retains KS
-and the legacy `apa_change` mechanism-call semantics. `details/gene_dm.tsv`
+remain the existing site-derived evidence. `details/apa.tsv` retains the KS
+diagnostics; its `apa_change` follows the same gene candidate rule, and the
+site-derived mechanism calls stay in `changed_mechanisms`. `details/gene_dm.tsv`
 contains the DM results and eligibility status. Missing DM results are NA,
 never replaced by KS. Samples must be independent biological replicates;
 no paired design or covariate adjustment is implemented by this option.

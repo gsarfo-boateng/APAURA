@@ -366,12 +366,13 @@ test -s tests/out_architecture/details/apa.tsv
 test -s tests/out_architecture/details/apa_sites.tsv
 test -s tests/out_architecture/details/apa_architecture.tsv
 test -s tests/out_architecture/details/pau.tsv
-assert_re '^TUTR1\tTUTR1\tprotein_coding\tTUTR\tTUTR\tyes\tshortening\tshortening\tnot_applicable\tnot_applicable\tnot_applicable\tTUTR:shortening\tTUTR\tTUTR=shortening' tests/out_architecture/details/apa.tsv
-assert_re '^ALE1\tALE1\tprotein_coding\tALE\tALE\tyes\tlengthening\tnot_applicable\tlengthening\tnot_applicable\tnot_applicable\tALE:lengthening\tALE\tALE=lengthening' tests/out_architecture/details/apa.tsv
-assert_re '^IPA1\tIPA1\tprotein_coding\tSINGLE_PAS\tnone\tyes\tgain\tnot_applicable\tnot_applicable\tgain\tnot_applicable\tIPA:gain\tIPA\tIPA=gain' tests/out_architecture/details/apa.tsv
-assert_re '^MIX1\tMIX1\tprotein_coding\tmixed\tTUTR\+ALE\tyes\tcomplex\tshortening\tlengthening\tnot_applicable\tnot_applicable\tmixed:complex\tALE\+TUTR\tALE=lengthening;TUTR=shortening' tests/out_architecture/details/apa.tsv
-assert_re '^NODIR1\tNODIR1\tprotein_coding\tTUTR\tTUTR\tyes\tredistribution\tredistribution\tnot_applicable\tnot_applicable\tnot_applicable\tTUTR:redistribution\tTUTR\tTUTR=redistribution' tests/out_architecture/details/apa.tsv
-assert_re '^TUTRIPA1\tTUTRIPA1\tprotein_coding\tTUTR\tTUTR\tyes\tcomplex\tshortening\tnot_applicable\tgain\tnot_applicable\tmulti_mechanism:complex\tIPA\+TUTR\tIPA=gain;TUTR=shortening' tests/out_architecture/details/apa.tsv
+# 2 vs 2: the permutation gene test cannot reach FDR <= 0.05, so apa_change is no; the mechanism calls are unchanged.
+assert_re '^TUTR1\tTUTR1\tprotein_coding\tTUTR\tTUTR\tno\tshortening\tshortening\tnot_applicable\tnot_applicable\tnot_applicable\tTUTR:shortening\tTUTR\tTUTR=shortening' tests/out_architecture/details/apa.tsv
+assert_re '^ALE1\tALE1\tprotein_coding\tALE\tALE\tno\tlengthening\tnot_applicable\tlengthening\tnot_applicable\tnot_applicable\tALE:lengthening\tALE\tALE=lengthening' tests/out_architecture/details/apa.tsv
+assert_re '^IPA1\tIPA1\tprotein_coding\tSINGLE_PAS\tnone\tno\tgain\tnot_applicable\tnot_applicable\tgain\tnot_applicable\tIPA:gain\tIPA\tIPA=gain' tests/out_architecture/details/apa.tsv
+assert_re '^MIX1\tMIX1\tprotein_coding\tmixed\tTUTR\+ALE\tno\tcomplex\tshortening\tlengthening\tnot_applicable\tnot_applicable\tmixed:complex\tALE\+TUTR\tALE=lengthening;TUTR=shortening' tests/out_architecture/details/apa.tsv
+assert_re '^NODIR1\tNODIR1\tprotein_coding\tTUTR\tTUTR\tno\tredistribution\tredistribution\tnot_applicable\tnot_applicable\tnot_applicable\tTUTR:redistribution\tTUTR\tTUTR=redistribution' tests/out_architecture/details/apa.tsv
+assert_re '^TUTRIPA1\tTUTRIPA1\tprotein_coding\tTUTR\tTUTR\tno\tcomplex\tshortening\tnot_applicable\tgain\tnot_applicable\tmulti_mechanism:complex\tIPA\+TUTR\tIPA=gain;TUTR=shortening' tests/out_architecture/details/apa.tsv
 grep -q 'apa_direction' tests/out_architecture/details/apa_architecture.tsv
 grep -q 'tutr_direction' tests/out_architecture/details/apa_architecture.tsv
 grep -q 'ale_direction' tests/out_architecture/details/apa_architecture.tsv

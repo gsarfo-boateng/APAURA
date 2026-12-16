@@ -18,8 +18,9 @@ import java.util.Random;
  *
  * Calibration in simulation (fresh null genes, unequal dispersion, B = 199, 2,000 genes each):
  * 5.8% rejected at 0.05 with 3 replicates per condition, 5.0% with 6, but 9.0% with 2, because
- * the per-condition precision likelihood overstates precision from two samples. Use at least
- * 3 replicates per condition, and enforce that when the kernel is wired into a command.
+ * the per-condition precision likelihood overstates precision from two samples. The default
+ * entry point therefore requires {@link #MIN_REPLICATES} per condition; validation code may pass 2
+ * explicitly. With B = 199 draws p-values cannot fall below 0.005, too coarse for genome-wide BH.
  */
 public final class ModeratedDmBootstrap {
     private ModeratedDmBootstrap() {}
@@ -31,6 +32,8 @@ public final class ModeratedDmBootstrap {
     static final double LOG_STEP = Math.log(PHI_MAX / PHI_MIN) / (GRID - 1);
     static { for (int k = 0; k < GRID; k++) LOG_PHI[k] = Math.log(PHI_MIN) + k * LOG_STEP; }
     private static final int EM_ITERATIONS = 300, STOP_HITS = 20, MIN_TRAINING = 20;
+    /** Fewest replicates per condition at which the bootstrap was calibrated in simulation. */
+    public static final int MIN_REPLICATES = 3;
 
     /** Prior over the phi grid, one distribution per condition. */
     public static final class Prior {
@@ -264,6 +267,12 @@ public final class ModeratedDmBootstrap {
      * a conditional branch uses its own subset. The parent precision is shared by all.
      */
     public static Result test(int[][] parent, int[] labels, int[][] bins, Prior prior, int maxDraws, long seed) {
+        return test(parent, labels, bins, prior, maxDraws, seed, MIN_REPLICATES);
+    }
+
+    /** As above, with an explicit replicate minimum (at least 2); below {@link #MIN_REPLICATES} only for validation experiments. */
+    public static Result test(int[][] parent, int[] labels, int[][] bins, Prior prior, int maxDraws, long seed, int minReplicates) {
+        if (minReplicates < 2) throw new IllegalArgumentException("minReplicates must be at least 2");
         validate(parent, labels);
         if (maxDraws < 99 || bins == null || bins.length < 2) throw new IllegalArgumentException("invalid bootstrap design");
         boolean[] seen = new boolean[parent[0].length];
@@ -273,7 +282,7 @@ public final class ModeratedDmBootstrap {
         }
         int[] n = new int[2];
         for (int i = 0; i < parent.length; i++) { n[labels[i]]++; if (total(parent[i]) == 0) return na("missing_sample_evidence"); }
-        if (n[0] < 2 || n[1] < 2) return na("insufficient_replicates");
+        if (n[0] < minReplicates || n[1] < minReplicates) return na("insufficient_replicates");
         int[][] observed = collapse(parent, bins);
         for (int[] row : observed) if (total(row) == 0) return na("missing_conditional_evidence");
         int active = 0;

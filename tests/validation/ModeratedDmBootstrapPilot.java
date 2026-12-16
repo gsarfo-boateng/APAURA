@@ -25,7 +25,7 @@ public class ModeratedDmBootstrapPilot {
                 double[] truePhi=new double[ng],pv=new double[ng];
                 for(int i=0;i<ng;i++){
                     int k=2+i%5;double[] t=new double[1];int[][] x=data(rng,n,unequal,depth,alt==1,k,t);int[][] bins=new int[k][1];for(int j=0;j<k;j++)bins[j][0]=j;
-                    ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(x,g,bins,prior,B,rng.nextLong());
+                    ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(x,g,bins,prior,B,rng.nextLong(),2);
                     truePhi[i]=t[0];pv[i]=r.p;
                     if(Double.isFinite(r.p)){finite++;if(r.p<=.05)reject++;if(r.p<=.01)reject01++;}draws+=r.draws;fail+=r.failed;
                 }

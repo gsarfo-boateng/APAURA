@@ -337,6 +337,11 @@ public final class DirectApaPipeline {
             );
         }
 
+        // Gene calls rest on the gene test alone (run_info gene_candidate_rule);
+        // site-derived mechanism calls stay in changed_mechanisms.
+        if (!"dm-permutation".equals(geneTest)) {
+            DifferentialApa.applyGeneCandidateRule(differential.genes, fdr, minDeltaPau);
+        }
         if ("dm-permutation".equals(geneTest)) {
             if (!threePrimeSeq) {
                 ThreeSeqGeneDifferential.write(new File(detailsDirectory,"legacy_moderated_dm.tsv"),

@@ -16,23 +16,23 @@ public final class ModeratedDmBootstrapChecks {
         require(Math.abs(mean-.2)<.0025&&Math.abs(ss-mean*mean-expected)<.0007,"DM analytical moments");
         ModeratedDmBootstrap.Prior prior=new ModeratedDmBootstrap.Prior(.05,.12);
         int[][] bins={{0},{1}};int[][] all={{0},{1},{2}};
-        ModeratedDmBootstrap.Result t=ModeratedDmBootstrap.test(x,g,bins,prior,199,421);
-        ModeratedDmBootstrap.Result u=ModeratedDmBootstrap.test(x,g,bins,prior,199,421);
+        ModeratedDmBootstrap.Result t=ModeratedDmBootstrap.test(x,g,bins,prior,199,421,2);
+        ModeratedDmBootstrap.Result u=ModeratedDmBootstrap.test(x,g,bins,prior,199,421,2);
         require(Double.isFinite(t.p)&&t.p==u.p&&t.draws==u.draws&&t.exceedances==u.exceedances,"seeded bootstrap");
         require(t.p>=1.0/200&&t.p<=1,"Monte Carlo resolution");
-        ModeratedDmBootstrap.Result v=ModeratedDmBootstrap.test(x,g,all,prior,199,421);
+        ModeratedDmBootstrap.Result v=ModeratedDmBootstrap.test(x,g,all,prior,199,421,2);
         require(Math.abs(t.lr-v.lr)<1e-8,"empty category LR equivalence");
         int[][] boundary={{100,0},{100,0},{0,100},{0,100}};
-        require(Double.isFinite(ModeratedDmBootstrap.test(boundary,g,bins,prior,99,422).p),"complete switch");
+        require(Double.isFinite(ModeratedDmBootstrap.test(boundary,g,bins,prior,99,422,2).p),"complete switch");
         int[][] mixed={{40,30,20,10},{45,25,10,20},{10,20,25,45},{15,25,20,40}};
         for(int[][] partition:new int[][][]{{{0},{1,2,3}},{{0},{1}},{{0,1},{2,3}},{{3},{0,1,2}}}){
-            ModeratedDmBootstrap.Result m=ModeratedDmBootstrap.test(mixed,g,partition,prior,99,99);
+            ModeratedDmBootstrap.Result m=ModeratedDmBootstrap.test(mixed,g,partition,prior,99,99,2);
             require(Double.isFinite(m.p),"marginal/conditional fit");
             double[] phi=ModeratedDmBootstrap.precision(mixed,g,prior);
             require(m.phi0==phi[0]&&m.phi1==phi[1],"shared parent precision");
         }
-        require(Double.isNaN(ModeratedDmBootstrap.test(new int[][]{{0,0},{1,1},{2,3},{4,2}},g,bins,prior,99,42).p),"missing sample");
-        try{ModeratedDmBootstrap.test(x,g,new int[][]{{0,1},{1}},prior,99,42);throw new AssertionError("overlap accepted");}catch(IllegalArgumentException expectedException){}
+        require(Double.isNaN(ModeratedDmBootstrap.test(new int[][]{{0,0},{1,1},{2,3},{4,2}},g,bins,prior,99,42,2).p),"missing sample");
+        try{ModeratedDmBootstrap.test(x,g,new int[][]{{0,1},{1}},prior,99,42,2);throw new AssertionError("overlap accepted");}catch(IllegalArgumentException expectedException){}
         List<int[][]> train=new ArrayList<>();for(int i=0;i<100;i++)train.add(new int[][]{ModeratedDmBootstrap.sample(150,new double[]{.4,.6},20,rng),ModeratedDmBootstrap.sample(150,new double[]{.4,.6},20,rng),ModeratedDmBootstrap.sample(150,new double[]{.4,.6},5,rng),ModeratedDmBootstrap.sample(150,new double[]{.4,.6},5,rng)});
         ModeratedDmBootstrap.Prior pr=ModeratedDmBootstrap.train(train,g);require(pr.rho1>pr.rho0,"condition-specific training prior");
         System.out.println("PASS: heterogeneous fit, DM moments, inactive/complete-switch, reproducibility, marginal/conditional shared precision, missing inputs, disjoint bins, training");

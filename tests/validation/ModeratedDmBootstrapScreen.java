@@ -11,7 +11,7 @@ public final class ModeratedDmBootstrapScreen {
     static String test(String[] row,int[] labels,ModeratedDmBootstrap.Prior prior,int B,long seed){
         int[][] x=decode(row[2]);StringBuilder out=new StringBuilder();
         for(int j=0;j<NAMES.length;j++){
-            ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(x,labels,BINS[j],prior,B,seed+1000003L*Long.parseLong(row[0])+7919L*j);
+            ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(x,labels,BINS[j],prior,B,seed+1000003L*Long.parseLong(row[0])+7919L*j,2);
             out.append(row[0]).append('\t').append(NAMES[j]).append('\t').append(r.p).append('\t').append(r.status).append('\t').append(r.draws).append('\t').append(r.exceedances).append('\t').append(r.failed).append('\t').append(r.phi0).append('\t').append(r.phi1).append('\n');
         }return out.toString();
     }

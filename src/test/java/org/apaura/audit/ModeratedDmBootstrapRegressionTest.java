@@ -19,18 +19,18 @@ class ModeratedDmBootstrapRegressionTest {
     }
     @Test void seededBootstrapAndNoAsymptoticFallback(){
         int[][] bins={{0},{1}};
-        ModeratedDmBootstrap.Result a=ModeratedDmBootstrap.test(x,g,bins,prior,99,42),b=ModeratedDmBootstrap.test(x,g,bins,prior,99,42);
+        ModeratedDmBootstrap.Result a=ModeratedDmBootstrap.test(x,g,bins,prior,99,42,2),b=ModeratedDmBootstrap.test(x,g,bins,prior,99,42,2);
         assertTrue(Double.isFinite(a.p));assertEquals(a.p,b.p,0);assertTrue(a.p>=.01);
-        assertTrue(Double.isNaN(ModeratedDmBootstrap.test(new int[][]{{0,0},{1,1},{3,4},{4,1}},g,bins,prior,99,42).p));
+        assertTrue(Double.isNaN(ModeratedDmBootstrap.test(new int[][]{{0,0},{1,1},{3,4},{4,1}},g,bins,prior,99,42,2).p));
     }
     @Test void sharedParentPrecisionAndCompleteSwitch(){
         int[][] y={{30,30,40},{40,30,30},{20,50,30},{30,50,20}};
         double[] phi=ModeratedDmBootstrap.precision(y,g,prior);
         for(int[][] bins:new int[][][]{{{0},{1,2}},{{0},{1}},{{0,1},{2}}}){
-            ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(y,g,bins,prior,99,43);
+            ModeratedDmBootstrap.Result r=ModeratedDmBootstrap.test(y,g,bins,prior,99,43,2);
             assertTrue(Double.isFinite(r.p));assertEquals(phi[0],r.phi0,0);assertEquals(phi[1],r.phi1,0);
         }
-        assertTrue(Double.isFinite(ModeratedDmBootstrap.test(new int[][]{{100,0},{100,0},{0,100},{0,100}},g,new int[][]{{0},{1}},prior,99,42).p));
+        assertTrue(Double.isFinite(ModeratedDmBootstrap.test(new int[][]{{100,0},{100,0},{0,100},{0,100}},g,new int[][]{{0},{1}},prior,99,42,2).p));
     }
     private static int[][] gene(Random r,int n,double phi0,double phi1,int depth){
         double[] p={.5,.3,.2};int[][] x=new int[2*n][];

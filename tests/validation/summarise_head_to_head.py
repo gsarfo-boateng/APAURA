@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Summarise ThreeSeqHeadToHead runs written by run_head_to_head.sh.
 
-Reads OUT/<scenario>_<stream>.tsv and OUT/settings.tsv. For each scenario, on the genes where
-both tests give a p-value: false-positive rate on null genes with exact 95% intervals, power on
-true changes, and what each test calls at FDR <= 0.05 (BH within each batch, as run-3seq does).
+Reads OUT/<scenario>_<stream>.tsv and OUT/settings.tsv. Each method is assessed over its own
+testing family: in every batch, all genes where that method gives a p-value. For each scenario:
+false-positive rate on null genes with exact 95% intervals, power on true changes, and BH at 0.05
+within each batch (as run-3seq does), with the realized FDR estimated as the mean over batches of
+V_b / max(R_b, 1). A matched comparison on genes where both methods give a p-value follows.
 Standard library only.
 
     python3 tests/validation/summarise_head_to_head.py OUT
@@ -14,7 +16,8 @@ import math
 import os
 import sys
 
-from summarise_null_runs import clopper_pearson, upper_tail
+sys.dont_write_bytecode = True
+from summarise_null_runs import clopper_pearson, upper_tail  # noqa: E402
 
 SCENARIOS = [("equal", "equal dispersion and depth"), ("depth", "unequal depth"), ("disp", "unequal dispersion")]
 METHODS = [("p_default", "run-3seq default"), ("p_bootstrap", "bootstrap")]
@@ -49,9 +52,36 @@ def read(out, scenario):
     batches = []
     for path in sorted(glob.glob(os.path.join(out, f"{scenario}_*.tsv"))):
         with open(path) as fh:
-            rows = [r for r in csv.DictReader(fh, delimiter="\t")]
-        batches.append(rows)
+            batches.append([r for r in csv.DictReader(fh, delimiter="\t")])
     return batches
+
+
+def finite(r, m):
+    return not math.isnan(float(r[m]))
+
+
+def assess(batches, m):
+    """One method over its own family in every batch."""
+    family = [[r for r in rows if finite(r, m)] for rows in batches]
+    missing = sum(len(rows) for rows in batches) - sum(len(rows) for rows in family)
+    nulls = [r for rows in family for r in rows if r["truth"] == "null"]
+    changes = [r for rows in family for r in rows if r["truth"] == "change"]
+    k = sum(float(r[m]) <= 0.05 for r in nulls)
+    k01 = sum(float(r[m]) <= 0.01 for r in nulls)
+    lo, hi = clopper_pearson(k, len(nulls))
+    power = sum(float(r[m]) <= 0.05 for r in changes) / len(changes)
+    fdp, calls = [], []
+    for rows in family:
+        q = bh([float(r[m]) for r in rows])
+        called = [r for r, qi in zip(rows, q) if qi <= 0.05]
+        false = sum(r["truth"] == "null" for r in called)
+        calls.append(len(called))
+        fdp.append(false / max(len(called), 1))
+    b = len(fdp)
+    mean = sum(fdp) / b
+    se = math.sqrt(sum((x - mean) ** 2 for x in fdp) / (b - 1) / b) if b > 1 else float("nan")
+    return dict(nulls=len(nulls), k=k, k01=k01, lo=lo, hi=hi, power=power, missing=missing,
+                calls=sum(calls) / b, fdr=mean, se=se, lab=label(lo, hi))
 
 
 def main(out):
@@ -65,45 +95,22 @@ def main(out):
         batches = read(out, scenario)
         if not batches:
             continue
-        both, dropped = [], {m: 0 for m, _ in METHODS}
-        for rows in batches:
-            keep = []
-            for r in rows:
-                ok = True
-                for m, _ in METHODS:
-                    if math.isnan(float(r[m])):
-                        dropped[m] += 1
-                        ok = False
-                if ok:
-                    keep.append(r)
-            both.append(keep)
-        nulls = [r for rows in both for r in rows if r["truth"] == "null"]
-        changes = [r for rows in both for r in rows if r["truth"] == "change"]
-        print(f"{name}: {len(nulls)} null genes, {len(changes)} true changes "
-              f"(no p-value: default {dropped['p_default']}, bootstrap {dropped['p_bootstrap']})")
-        print("  test               false pos @0.05   rate    exact 95% CI      @0.01    power @0.05   "
-              "at FDR<=0.05: called  false  realized FDR")
+        print(f"{name} (each method over its own family)")
+        print("  test               no p  false pos @0.05   rate    exact 95% CI      @0.01   power @0.05   "
+              "BH 0.05: calls/batch  realized FDR (mean of V/R) +- SE")
         for m, title in METHODS:
-            k = sum(float(r[m]) <= 0.05 for r in nulls)
-            k01 = sum(float(r[m]) <= 0.01 for r in nulls)
-            lo, hi = clopper_pearson(k, len(nulls))
-            power = sum(float(r[m]) <= 0.05 for r in changes) / len(changes)
-            called = false = 0
-            for rows in both:
-                q = bh([float(r[m]) for r in rows])
-                for r, qi in zip(rows, q):
-                    if qi <= 0.05:
-                        called += 1
-                        false += r["truth"] == "null"
-            fdr = false / called if called else float("nan")
-            labels[(scenario, m)] = label(lo, hi)
-            print(f"  {title:17s}  {k:6d}/{len(nulls):<6d}  {k / len(nulls):.4f}  [{lo:.4f}, {hi:.4f}]  "
-                  f"{k01 / len(nulls):.4f}   {power:.3f}         {called:6d}  {false:5d}  {fdr:.4f}")
+            a = assess(batches, m)
+            labels[(scenario, m)] = a["lab"]
+            print(f"  {title:17s}  {a['missing']:4d}  {a['k']:6d}/{a['nulls']:<6d}  {a['k'] / a['nulls']:.4f}  "
+                  f"[{a['lo']:.4f}, {a['hi']:.4f}]  {a['k01'] / a['nulls']:.4f}   {a['power']:.3f}         "
+                  f"{a['calls']:8.1f}            {a['fdr']:.4f} +- {a['se']:.4f}")
+        nulls = [r for rows in batches for r in rows
+                 if r["truth"] == "null" and all(finite(r, m) for m, _ in METHODS)]
         b = sum(float(r["p_bootstrap"]) <= 0.05 < float(r["p_default"]) for r in nulls)
         c = sum(float(r["p_default"]) <= 0.05 < float(r["p_bootstrap"]) for r in nulls)
         paired = upper_tail(max(b, c), b + c, 0.5) * 2 if b + c else 1.0
-        print(f"  null genes rejected by only one test: default only {c}, bootstrap only {b}; "
-              f"two-sided exact p = {min(1.0, paired):.3g}")
+        print(f"  matched null genes ({len(nulls)} with both p-values) rejected by only one test: default only {c}, "
+              f"bootstrap only {b}; two-sided exact p = {min(1.0, paired):.3g}")
         print(f"  false-positive rate: default {labels[(scenario, 'p_default')]}; "
               f"bootstrap {labels[(scenario, 'p_bootstrap')]}\n")
 
