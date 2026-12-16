@@ -78,10 +78,24 @@ public final class DirichletMultinomial {
      * fixed precision.
      */
     public static FitResult fitOneGroup(int[][] counts, double precision) {
+        return fitOneGroup(counts, precision, null);
+    }
+
+    /** Fit a shared mean with fixed, sample-specific precision. */
+    public static FitResult fitOneGroup(int[][] counts, double[] precision) {
+        validateCounts(counts);
+        if (precision == null || precision.length != counts.length)
+            throw new IllegalArgumentException("precision/counts mismatch");
+        return fitOneGroup(counts, 1.0, precision);
+    }
+
+    private static FitResult fitOneGroup(int[][] counts, double precision, double[] perSample) {
         validateCounts(counts);
         if (!(precision > 0.0) || !Double.isFinite(precision)) {
             return failedFit(counts[0].length);
         }
+        if (perSample != null) for(double v:perSample)
+            if (!(v > 0.0) || !Double.isFinite(v)) return failedFit(counts[0].length);
 
         final int originalFeatures = counts[0].length;
 
@@ -132,8 +146,10 @@ public final class DirichletMultinomial {
         }
 
         int[][] reduced = new int[nonzeroSamples.size()][activeCount];
+        double[] reducedPhi = perSample == null ? null : new double[nonzeroSamples.size()];
         for (int i = 0; i < nonzeroSamples.size(); i++) {
             int sample = nonzeroSamples.get(i);
+            if (reducedPhi != null) reducedPhi[i]=perSample[sample];
             for (int j = 0; j < activeCount; j++) {
                 reduced[i][j] = counts[sample][active[j]];
             }
@@ -149,7 +165,7 @@ public final class DirichletMultinomial {
         }
 
         double[][] inverseHessian = identity(dim);
-        Objective current = objective(reduced, precision, eta);
+        Objective current = objective(reduced, precision, eta, reducedPhi);
         if (!Double.isFinite(current.value) || !allFinite(current.gradient)) {
             return failedFit(originalFeatures);
         }
@@ -181,7 +197,7 @@ public final class DirichletMultinomial {
 
             while (step >= STEP_TOL) {
                 etaCandidate = addScaled(eta, direction, step);
-                candidate = objective(reduced, precision, etaCandidate);
+                candidate = objective(reduced, precision, etaCandidate, reducedPhi);
 
                 if (Double.isFinite(candidate.value)
                         && allFinite(candidate.gradient)
@@ -386,22 +402,37 @@ public final class DirichletMultinomial {
     private static Objective objective(
             int[][] counts,
             double precision,
-            double[] eta
+            double[] eta, double[] perSample
     ) {
         double[] p = softmaxReference(eta);
-        double value = logLikelihood(counts, p, precision);
+        double value = 0.0;
+        if (perSample == null) value = logLikelihood(counts, p, precision);
+        else for(int i=0;i<counts.length;i++) {
+            int total=rowSum(counts[i]);
+            if(total==0)continue;
+            double phi=perSample[i];
+            value += logGamma(phi)-logGamma(total+phi);
+            for(int j=0;j<p.length;j++){
+                double a=phi*p[j];
+                if(a==0){if(counts[i][j]>0)value=Double.NEGATIVE_INFINITY;}
+                else value+=logGamma(counts[i][j]+a)-logGamma(a);
+            }
+        }
 
         double[] independentGradient = new double[p.length];
         for (int feature = 0; feature < p.length; feature++) {
             double alpha = precision * p[feature];
             double g = 0.0;
-            for (int[] sample : counts) {
-                if (rowSum(sample) <= 0) {
-                    continue;
+            for (int i=0;i<counts.length;i++) {
+                int[] sample=counts[i];
+                if (rowSum(sample) <= 0) continue;
+                if (perSample == null) g += digamma(sample[feature] + alpha) - digamma(alpha);
+                else {
+                    double a=perSample[i]*p[feature];
+                    g += perSample[i]*(digamma(sample[feature]+a)-digamma(a));
                 }
-                g += digamma(sample[feature] + alpha) - digamma(alpha);
             }
-            independentGradient[feature] = precision * g;
+            independentGradient[feature] = perSample == null ? precision * g : g;
         }
 
         double weighted = 0.0;
