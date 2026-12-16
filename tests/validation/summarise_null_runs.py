@@ -134,8 +134,9 @@ def main(out):
     else:
         print("  Cost of estimating precision: no significant difference between trained and oracle.")
     print("Rules: 'above nominal' if P(rate<=0.05) < 0.01; 'consistent' if the CI upper limit <= 0.0714;")
-    print("       otherwise inconclusive. Trained above nominal with oracle consistent: the prior is the cause.")
-    print("       Both above nominal: the bootstrap null model is the cause, not the prior.")
+    print("       otherwise inconclusive. Trained above nominal with oracle consistent: estimating precision")
+    print("       is the cause (the prior or the per-gene precision likelihood; the oracle cannot tell which).")
+    print("       Both above nominal: the bootstrap null model is the cause.")
 
 
 if __name__ == "__main__":
