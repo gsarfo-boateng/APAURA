@@ -1,6 +1,6 @@
 # Release checklist
 
-> **Do not publish this review candidate as a stable release.** First resolve the outstanding scientific and biological gates in [REVIEW_CANDIDATE_DISTRIBUTION.md](REVIEW_CANDIDATE_DISTRIBUTION.md). Never move the existing v0.10.1 tag or replace its assets. The checklist below is for a future release with its own identifier.
+> **Current release: `v0.10.1-r2`.** It publishes the review candidate (internal version 0.10.1) with the independent-review repairs, built by the release workflow from its own tag. It supersedes the `v0.10.1` binaries but does not resolve the open scientific and biological gates in [REVIEW_CANDIDATE_DISTRIBUTION.md](REVIEW_CANDIDATE_DISTRIBUTION.md). Never move the `v0.10.1` or `v0.10.1-r2` tags or replace their assets. The checklist below is for a future release with its own identifier.
 
 
 ## Code

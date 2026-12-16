@@ -1,6 +1,6 @@
 # APAURA 0.10.1 — review candidate distribution
 
-This is development source incorporating the independent-review repairs through checkpoint `65de0b2` (the Phase 4 consistency repairs and the moderated DM bootstrap validation kernel), plus documentation and build-only packaging. The internal version is intentionally unchanged; identify each package by its full source commit in `BUILD_INFO.txt` and SHA-256. It is not the published `v0.10.1` artifact. Keep that historical tag and all its assets immutable.
+This is development source incorporating the independent-review repairs through checkpoint `8de3015` (the Phase 4 consistency repairs, the moderated DM bootstrap validation kernel and the round 5 review fixes), plus documentation and build-only packaging. The internal version is intentionally unchanged; identify each package by its full source commit in `BUILD_INFO.txt` and SHA-256. It is not the published `v0.10.1` artifact. Keep that historical tag and all its assets immutable.
 
 ## Current behavior
 
@@ -13,7 +13,7 @@ This is development source incorporating the independent-review repairs through 
 
 ## Validation and release boundary
 
-The author-reported full Maven, JVM and macOS native synthetic tests and selected table parity passed at checkpoint `971bf0a`; for later checkpoints, including `65de0b2`, use the build-only workflow's logs. The build-only workflow repeats these tests on all four intended native targets and records the exact checkout, logs and checksums. It never creates a GitHub Release or a tag. Linux, Intel Mac, native plotting, full biological benchmark reanalysis, unequal-dispersion inference, genome-wide FDR/power, short-read sampling and protocol chemistry remain open until independently verified. Recovered-source copyright and redistribution: resolved on 2026-12-15. sc3UTR is the author's sole work and is distributed under GPL-3.0-only; see [NOTICE](../NOTICE.md). No manuscript claims have been updated.
+The author-reported full Maven, JVM and macOS native synthetic tests and selected table parity passed at checkpoint `971bf0a`; for later checkpoints, including `8de3015`, use the build-only and release workflows' logs. The build-only workflow repeats these tests on all four intended native targets and records the exact checkout, logs and checksums. It never creates a GitHub Release or a tag. Linux, Intel Mac, native plotting, full biological benchmark reanalysis, unequal-dispersion inference, genome-wide FDR/power, short-read sampling and protocol chemistry remain open until independently verified. Recovered-source copyright and redistribution: resolved on 2026-12-15. sc3UTR is the author's sole work and is distributed under GPL-3.0-only; see [NOTICE](../NOTICE.md). No manuscript claims have been updated.
 
 Build locally (GraalVM JDK 21, Maven, Python 3, samtools):
 
@@ -21,4 +21,4 @@ Build locally (GraalVM JDK 21, Maven, Python 3, samtools):
 bash scripts/package_review_candidate.sh /absolute/path/outside/checkout
 ```
 
-The existing public release is historical. Do not move `v0.10.1`, delete assets, or use `gh release upload --clobber`. A future stable release must have its own unambiguous identifier and documented scientific and licensing sign-off.
+The existing public release is historical. Do not move `v0.10.1`, delete assets, or use `gh release upload --clobber`. A future stable release must have its own unambiguous identifier and documented scientific and licensing sign-off. `v0.10.1-r2` is a GitHub Release of this review candidate, with the same internal version and its own tag; the open gates above still apply to it.
