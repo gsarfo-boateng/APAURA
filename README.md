@@ -20,7 +20,7 @@ APAURA supports:
 - single-cell APA analysis;
 - RNA-binding-protein motif enrichment;
 - publication-oriented APA locus visualization.
-
+```text
    ___    ____   ___   _   _  ____    ___
   / _ \  |  _ \ / _ \ | | | ||  _ \  / _ \
  / /_\ \ | |_) / /_\ \| | | || |_) |/ /_\ \
@@ -31,6 +31,7 @@ APAURA v0.10.1
 Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
 
 modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rbp-enrich | ends
+```
 ---
 
 ## Installation
