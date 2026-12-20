@@ -143,7 +143,7 @@ apa_sites.tsv
 details/gene_permutation.tsv
 ```
 
-Use `apa.tsv` for gene APD, the sample-label permutation p-value and its BH adjustment. With two or three samples in each group, exact p-values cannot reach 0.05. The default reports site usage and effects with unavailable site and event p-values.
+Use `apa.tsv` for gene APD and QL-DM p/FDR in replicated designs (at least two biological samples per condition). For an unreplicated design the default APD permutation route retains effects with NA gene p/FDR. Explicit APD permutation remains available; its exact p-values cannot reach 0.05 in balanced 2v2 or 3v3 designs. QL-DM is provisional, with limited 2v2 validation and potential FDR inflation under unequal dispersion. The default reports site usage and effects with unavailable site and event p-values.
 
 See `docs/TUTORIAL_3SEQ.md` for the full tutorial.
 

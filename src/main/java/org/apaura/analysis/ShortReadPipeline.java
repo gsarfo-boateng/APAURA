@@ -65,6 +65,9 @@ public final class ShortReadPipeline {
             int novelPasMinReplicates,
             int novelPasClusterDistance
     ) throws Exception {
+        System.err.println("[APAURA] WARNING: short-read statistical inference is provisional; coverage-derived"
+                + " pseudo-count sampling and component calibration are not established. Use p-values/FDR"
+                + " for exploratory ranking, not calibrated formal discovery.");
         File outputDirectory = ensureOutputDirectory(outDir);
         File detailsDirectory = new File(outputDirectory, "details");
         if (writeDiagnostics || writePerSample || discoverNovelPas) {

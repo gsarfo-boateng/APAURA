@@ -51,7 +51,7 @@ class Phase4ConsistencyRegressionTest {
     }
 
     @Test void canonicalTablesOmitBetaBinomialOutsideDmPermutation() throws Exception {
-        Path out = direct("default");
+        Path out = direct("permutation", "--gene-test", "permutation");
         Map<String, String> gene = rows(out.resolve("apa.tsv")).get(0);
         assertEquals("NA", gene.get("changed_mechanisms"));
         assertEquals("NA", gene.get("primary_mechanism"));
@@ -101,10 +101,10 @@ class Phase4ConsistencyRegressionTest {
         Path out = tmp.resolve("three");
         List<String> a = new ArrayList<String>(); a.add("run-3seq"); Collections.addAll(a, common); a.add("--out"); a.add(out.toString());
         assertEquals(0, run(tmp.resolve("three.log"), a.toArray(new String[0])));
-        assertTrue(Files.readAllLines(out.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=permutation"));
+        assertTrue(Files.readAllLines(out.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=ql-dm"));
         assertFalse(Files.exists(out.resolve("details/three_seq_dm.tsv")));
-        assertEquals(1.0 / 3.0, Double.parseDouble(rows(out.resolve("apa.tsv")).get(0).get("pvalue")), 1e-9);
-        assertEquals("limited_permutation_resolution", rows(out.resolve("details/gene_permutation.tsv")).get(0).get("status"));
+        assertTrue(Files.exists(out.resolve("details/three_seq_ql.tsv")));
+        assertTrue(Files.readAllLines(out.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test_requested=auto"));
         for (String method : Arrays.asList("moderated-dm", "ql-dm", "permutation", "dm-permutation")) {
             List<String> args = new ArrayList<String>(a.subList(0, a.size() - 2));
             Path dir = tmp.resolve("three-" + method);
@@ -112,7 +112,11 @@ class Phase4ConsistencyRegressionTest {
             assertEquals(0, run(tmp.resolve(method + ".log"), args.toArray(new String[0])));
             assertTrue(Files.readAllLines(dir.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=" + method));
             if ("ql-dm".equals(method)) assertTrue(Files.exists(dir.resolve("details/three_seq_ql.tsv")));
-            if ("permutation".equals(method)) assertArrayEquals(Files.readAllBytes(out.resolve("apa.tsv")), Files.readAllBytes(dir.resolve("apa.tsv")));
+            if ("ql-dm".equals(method)) assertArrayEquals(Files.readAllBytes(out.resolve("apa.tsv")), Files.readAllBytes(dir.resolve("apa.tsv")));
+            if ("permutation".equals(method)) {
+                assertEquals(1.0 / 3.0, Double.parseDouble(rows(dir.resolve("apa.tsv")).get(0).get("pvalue")), 1e-9);
+                assertEquals("limited_permutation_resolution", rows(dir.resolve("details/gene_permutation.tsv")).get(0).get("status"));
+            }
         }
         List<String> b = new ArrayList<String>(a.subList(0, a.size() - 2));
         Collections.addAll(b, "--gene-test", "common-dm", "--out", tmp.resolve("bad3").toString());

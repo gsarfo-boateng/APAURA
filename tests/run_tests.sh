@@ -48,7 +48,7 @@ apaura run-direct \
   --control control --case treated \
   --cluster-distance 0 --min-total 1 \
   --min-gene-reads 10 --min-site-reads 5 --min-pau 0.01 \
-  --out tests/out_direct
+  --gene-test permutation --out tests/out_direct
 # Canonical direct-RNA output regression test.
 awk -F'\t' '
 NR == 1 {
@@ -115,7 +115,7 @@ apaura run-isoquant \
   --gtf examples/mini.gtf \
   --control control --case treated \
   --cluster-distance 0 \
-  --out tests/out_isoquant
+  --gene-test permutation --out tests/out_isoquant
 cmp tests/out_direct/apa.tsv tests/out_isoquant/apa.tsv
 cmp tests/out_direct/apa_sites.tsv tests/out_isoquant/apa_sites.tsv
 
@@ -322,7 +322,7 @@ apaura run-direct \
   --gtf examples/architecture/architecture.gtf \
   --control control --case treated \
   --cluster-distance 0 --min-gene-reads 10 --min-site-reads 5 --min-pau 0.01 \
-  --out tests/out_architecture
+  --gene-test permutation --out tests/out_architecture
 
 # Canonical architecture-output regression checks.
 test -s tests/out_architecture/apa.tsv
@@ -527,5 +527,12 @@ assert_re '^TUTR:shortening\tPAS\tRBP_A\tRBP_A\t4\t8\t4\t0\t' tests/out_rbp/rbp.
 assert_re '^ALE:lengthening\tALE_acceptor\tRBP_C\tRBP_C\t4\t8\t4\t0\t' tests/out_rbp/rbp.tsv
 grep -q 'relative_hit_starts' tests/out_rbp/rbp_hits.tsv
 grep -q $'RBP_A\tRBP_A\t-10\t4' tests/out_rbp/rbp_profile.tsv
+
+# QL-DM dispatch and canonical reporting for all bulk modes (2v2 and 3v3).
+if [[ -n "${APAURA_NATIVE_EXECUTABLE:-}" ]]; then
+  python3 tests/validation/check_ql_modes.py "$APAURA_NATIVE_EXECUTABLE"
+else
+  python3 tests/validation/check_ql_modes.py java -jar target/APAURA.jar
+fi
 
 echo 'All APAURA v0.10.1 synthetic tests passed.'

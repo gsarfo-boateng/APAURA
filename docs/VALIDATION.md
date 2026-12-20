@@ -1,6 +1,6 @@
 # Validation
 
-> Historical record for earlier builds. The development candidate now uses APD permutation as the bulk default, including `run-3seq`. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
+> Historical record for earlier builds. The upcoming development source uses provisional QL-DM for replicated bulk designs and APD permutation for descriptive unreplicated designs. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
 
 
 > **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.

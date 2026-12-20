@@ -77,7 +77,7 @@ public final class LongReadCanonicalAdapter {
                 retainedSites,
                 differential,
                 architecture,
-                "ks"
+                "ks", "ks", -1, -1
         );
     }
 
@@ -103,7 +103,10 @@ public final class LongReadCanonicalAdapter {
             List<SiteCluster> retainedSites,
             DifferentialApa.Results differential,
             Map<String, ArchitectureAnalysis.Metrics> architecture,
-            String geneTest
+            String geneTest,
+            String requestedGeneTest,
+            int nControl,
+            int nCase
     ) throws IOException {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
@@ -237,6 +240,12 @@ public final class LongReadCanonicalAdapter {
                         + "then existing deterministic mechanism order"
         );
         info.put("gene_test", threePrimeSeq && "ks".equals(geneTest) ? "moderated-dm" : geneTest);
+        info.put("gene_test_requested", requestedGeneTest);
+        info.put("n_control_samples", nControl < 0 ? "NA" : Integer.toString(nControl));
+        info.put("n_case_samples", nCase < 0 ? "NA" : Integer.toString(nCase));
+        info.put("gene_test_selection", "auto".equals(requestedGeneTest)
+                ? "QL-DM when both conditions have >=2 samples; otherwise APD permutation (descriptive, not tested)"
+                : "explicit method");
         info.put("apa_summary_number_sites", "all retained PAS assigned to the gene");
         info.put("apa_summary_effect_size", "equal-weight mean sample PAU on retained PAS, APD total variation distance");
         info.put("details_gene_effect_size", "overall gene APD_total_variation_distance");
@@ -263,13 +272,14 @@ public final class LongReadCanonicalAdapter {
             info.put("gene_test_eligibility", "at least two PAS, two nonzero samples per condition, valid moderated and common fits");
             info.put("gene_statistical_scope", "experimental, excess false positives observed in simulations");
             info.put("gene_test_diagnostics", "details/gene_dm.tsv");
-        } else if (threePrimeSeq && "ql-dm".equals(geneTest)) {
+        } else if ("ql-dm".equals(geneTest)) {
             info.put("apa_summary_statistics_version", "ql-dm");
             info.put("apa_summary_pvalue", "quasi-likelihood F test: DM likelihood ratio at the common precision divided by an empirical-Bayes Pearson dispersion, F(K-1, d0+d)");
             info.put("apa_summary_fdr", "BH across gene-level quasi-likelihood DM tests");
             info.put("gene_statistical_method", "quasi-likelihood DM F test (limma-style scaled-F prior on Pearson dispersions)");
-            info.put("gene_statistical_scope", "opt-in; calibrated in simulation with >=3 samples per condition and similar variability between conditions; FDR can exceed nominal when one condition is much noisier");
-            info.put("gene_test_diagnostics", "details/three_seq_ql.tsv");
+            info.put("gene_statistical_scope", "provisional; simulation evidence supports similar-variability designs with >=3 biological samples per condition; FDR can exceed nominal under unequal dispersion; long-read calibration not established");
+            info.put("gene_test_eligibility", "at least two retained PAS and two nonzero biological samples per condition; fewer than three informative samples per condition have limited validation and power");
+            info.put("gene_test_diagnostics", threePrimeSeq ? "details/three_seq_ql.tsv" : "details/gene_ql.tsv");
         } else if (threePrimeSeq && !"dm-permutation".equals(geneTest)) {
             info.put("apa_summary_statistics_version", "moderated-dm-experimental");
             info.put("apa_summary_pvalue", "gene-level moderated Dirichlet-multinomial likelihood-ratio p-value");
@@ -355,7 +365,7 @@ public final class LongReadCanonicalAdapter {
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
-        if ("dm-permutation".equals(geneTest) || (!threePrimeSeq && ("common-dm".equals(geneTest) || "permutation".equals(geneTest)))) {
+        if ("ql-dm".equals(geneTest) || "dm-permutation".equals(geneTest) || (!threePrimeSeq && ("common-dm".equals(geneTest) || "permutation".equals(geneTest)))) {
             boolean tested = gene.nSites >= 2
                     && Double.isFinite(gene.compositionPvalue)
                     && Double.isFinite(gene.compositionFdr);

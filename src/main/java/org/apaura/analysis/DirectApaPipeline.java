@@ -23,7 +23,7 @@ import java.util.Set;
 
 /** End-to-end long-read/direct-RNA APA analysis pipeline. */
 public final class DirectApaPipeline {
-    public static final String DEFAULT_GENE_TEST = "permutation";
+    public static final String DEFAULT_GENE_TEST = "auto";
     private DirectApaPipeline() {
     }
 
@@ -151,24 +151,42 @@ public final class DirectApaPipeline {
     ) throws Exception {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
+        if (control.equals(caseCondition)) throw new IllegalArgumentException("Control and case must be distinct");
+        if (!(fdr > 0 && fdr <= 1)) throw new IllegalArgumentException("--fdr must be in (0,1]");
+        List<Sample> samples = SampleSheet.read(sampleSheet);
+        validateConditions(samples, control, caseCondition);
+        int nControl = 0, nCase = 0;
+        for (Sample sample : samples) {
+            if (control.equals(sample.condition)) nControl++;
+            else if (caseCondition.equals(sample.condition)) nCase++;
+        }
+        String requestedGeneTest = geneTest;
+        if ("auto".equals(geneTest)) {
+            geneTest = Math.min(nControl, nCase) >= 2 ? "ql-dm" : "permutation";
+        }
         if (threePrimeSeq && "ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: run-3seq --gene-test ks is a deprecated alias of moderated-dm");
             geneTest = "moderated-dm";
         }
-        boolean shared = "permutation".equals(geneTest) || "dm-permutation".equals(geneTest);
-        if (threePrimeSeq && !shared && !"moderated-dm".equals(geneTest) && !"ql-dm".equals(geneTest)) {
-            throw new IllegalArgumentException("run-3seq accepts --gene-test permutation, ql-dm, moderated-dm or dm-permutation");
+        boolean shared = "permutation".equals(geneTest) || "dm-permutation".equals(geneTest) || "ql-dm".equals(geneTest);
+        if (threePrimeSeq && !shared && !"moderated-dm".equals(geneTest)) {
+            throw new IllegalArgumentException("run-3seq accepts --gene-test auto, permutation, ql-dm, moderated-dm or dm-permutation");
         }
         if (!threePrimeSeq && !shared && !"ks".equals(geneTest) && !"common-dm".equals(geneTest)) {
-            throw new IllegalArgumentException("Expected --gene-test permutation, ks, common-dm or dm-permutation");
+            throw new IllegalArgumentException("Expected --gene-test auto, permutation, ql-dm, ks, common-dm or dm-permutation");
         }
-        if (control.equals(caseCondition)) throw new IllegalArgumentException("Control and case must be distinct");
-        if (!(fdr > 0 && fdr <= 1)) throw new IllegalArgumentException("--fdr must be in (0,1]");
+        System.err.println("[APAURA] gene-test requested=" + requestedGeneTest
+                + " selected=" + geneTest + " control_samples=" + nControl + " case_samples=" + nCase);
+        if (Math.min(nControl, nCase) < 2) {
+            System.err.println("[APAURA] WARNING: fewer than two biological samples in a condition;"
+                    + " QL-DM and APD permutation cannot provide gene-level inference."
+                    + " Report descriptive effects, not biological significance.");
+        }
         if ("ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
         }
         if ("ql-dm".equals(geneTest)) {
-            System.err.println("[APAURA] ql-dm: quasi-likelihood DM F test, opt-in. Calibrated in simulation with >=3 samples"
+            System.err.println("[APAURA] WARNING: ql-dm: provisional gene-level quasi-likelihood DM F test. Simulations support calibration with >=3 samples"
                     + " per condition and similar variability in both conditions; when one condition is much noisier,"
                     + " FDR can exceed its nominal level.");
         }
@@ -182,8 +200,6 @@ public final class DirectApaPipeline {
                 CanonicalOutputWriter.prepareDetailsDirectory(
                         outputDirectory
                 );
-        List<Sample> samples = SampleSheet.read(sampleSheet);
-        validateConditions(samples, control, caseCondition);
         if ("isoquant".equalsIgnoreCase(inputFormat)) {
             samples = IsoQuantEndExtractor.resolveSamples(samples);
         }
@@ -310,18 +326,13 @@ public final class DirectApaPipeline {
         }
 
         // Do not overwrite APD permutation results or require an asymptotic fit on that path.
-        if (threePrimeSeq && !"permutation".equals(geneTest)) {
+        if ("ql-dm".equals(geneTest) || (threePrimeSeq && !"permutation".equals(geneTest))) {
 
             boolean quasi = "ql-dm".equals(geneTest);
             if (quasi) {
-                int nControl = 0, nCase = 0;
-                for (Sample sample : samples) {
-                    if (control.equals(sample.condition)) nControl++;
-                    else if (caseCondition.equals(sample.condition)) nCase++;
-                }
                 if (Math.min(nControl, nCase) < 3) {
                     System.err.println("[APAURA] WARNING: ql-dm with fewer than three samples in a condition"
-                            + " holds its null rate in simulation but has little power; expect few or no calls");
+                            + " has limited power in simulation; expect few or no calls and treat FDR as exploratory");
                 }
             }
             ThreeSeqGeneDifferential.Batch threeSeqDm = quasi
@@ -335,7 +346,7 @@ public final class DirectApaPipeline {
             File threeSeqDmFile =
                     new File(
                             new File(outputDirectory, "details"),
-                            quasi ? "three_seq_ql.tsv" : "three_seq_dm.tsv"
+                            quasi ? (threePrimeSeq ? "three_seq_ql.tsv" : "gene_ql.tsv") : "three_seq_dm.tsv"
                     );
 
             ThreeSeqGeneDifferential.write(
@@ -344,7 +355,8 @@ public final class DirectApaPipeline {
             );
 
             System.err.println(
-                    "[APAURA] run-3seq gene-level " + (quasi ? "quasi-likelihood DM" : "moderated DM") + ": "
+                    "[APAURA] " + (threePrimeSeq ? "run-3seq" : ("isoquant".equalsIgnoreCase(inputFormat) ? "run-isoquant" : "run-direct"))
+                            + " gene-level " + (quasi ? "quasi-likelihood DM" : "moderated DM") + ": "
                             + "common_precision="
                             + threeSeqDm.commonPrecision
                             + " output="
@@ -415,7 +427,10 @@ public final class DirectApaPipeline {
                 retainedSites,
                 differential,
                 architecture,
-                geneTest
+                geneTest,
+                requestedGeneTest,
+                nControl,
+                nCase
         );
     }
 

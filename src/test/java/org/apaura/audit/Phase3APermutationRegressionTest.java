@@ -31,7 +31,7 @@ class Phase3APermutationRegressionTest {
         Path samples=dir.resolve("samples.tsv"),out=dir.resolve("out");
         Files.write(samples,sheet.toString().getBytes(StandardCharsets.UTF_8));
         List<String> cmd=new ArrayList<String>(Arrays.asList(Paths.get(System.getProperty("java.home"),"bin","java").toString(),"-cp",Paths.get(APAURA.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),"org.apaura.APAURA","run-direct","--samples",samples.toString(),"--gtf",gtf.toString(),"--out",out.toString(),"--cluster-distance","0","--annotation-slop","0","--min-gene-reads",Integer.toString(minDepth),"--min-site-reads","1","--min-pau","0"));
-        if(method!=null) Collections.addAll(cmd,"--gene-test",method);
+        Collections.addAll(cmd,"--gene-test",method==null?"permutation":method);
         Path log=dir.resolve("run.log"); Process p=new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         assertEquals(0,p.waitFor(),new String(Files.readAllBytes(log),StandardCharsets.UTF_8));
         Map<String,String> row=row(out.resolve("apa.tsv"));

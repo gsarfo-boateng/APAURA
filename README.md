@@ -2,6 +2,8 @@
 
 > **Current release: [v0.10.1-r3](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r3)** (internal version 0.10.1) with the independent-review repairs and replicate-aware APD permutation as the default bulk gene test. Earlier releases (v0.10.1, v0.10.1-r2) are kept unchanged for reproducibility. Statistical calibration and scientific validation remain open; see [limitations](benchmark/LIMITATIONS.md) and the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). sc3UTR licensing is resolved (GPL-3.0-only; see [NOTICE](NOTICE.md)).
 
+> **Development source:** the upcoming build uses the design-based QL-DM default described below; the linked existing release is unchanged.
+
 
 **Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis**
 
@@ -563,15 +565,17 @@ Relative paths are resolved relative to the sample sheet.
 
 ### Gene-level inference
 
-The default for `run-3seq`, `run-direct` and `run-isoquant` is `--gene-test permutation`. First normalize each biological sample over its retained PAS, then give the sample vectors equal weight within each condition. The statistic is the total variation distance (APD) between the two mean vectors. The test compares the observed APD with APDs obtained by reallocating whole samples to groups of the same sizes. APAURA applies Benjamini–Hochberg correction to all eligible genes in this comparison.
+The default for `run-3seq`, `run-direct` and `run-isoquant` is `--gene-test auto`: QL-DM when both selected conditions have at least two biological samples, otherwise the descriptive APD permutation route (gene p/FDR are NA). Method selection uses only the declared sample counts, not observed effect sizes or p-values. Explicit `--gene-test ql-dm` and `--gene-test permutation` override the default but still require at least two evaluable biological samples per condition for gene inference. No biological-replicate t-test or read-level fallback is substituted for an unreplicated design. QL-DM at 2 vs 2 has limited calibration and power; interpret its nominal FDR cautiously.
+
+With `--gene-test permutation`, first normalize each biological sample over its retained PAS, then give the sample vectors equal weight within each condition. The statistic is the total variation distance (APD) between the two mean vectors. The test compares the observed APD with APDs obtained by reallocating whole samples to groups of the same sizes. APAURA applies Benjamini–Hochberg correction to all eligible genes in this comparison.
 
 The null requires independent samples that are exchangeable across conditions. Pairing, batch effects and condition-dependent noise or depth can invalidate unrestricted permutations. Each tested gene needs at least two active PAS, at least two replicates per group, retained evidence in every selected sample and sufficient prefilter depth for every label allocation.
 
 The smallest attainable exact p-value in a balanced design is `2 / choose(2n, n)`. At two or three samples per group this is 1/3 or 0.10 respectively. Neither design can reach 5% FDR with this symmetric test. Report APD, direction and coverage. A lack of calls at that resolution leaves biological differences unresolved. See `details/gene_permutation.tsv` for the tested family, eligibility, tail count and resolution.
 
-`run-3seq --gene-test ql-dm` is an experimental, opt-in quasi-likelihood test of the whole PAS composition. It computes the Dirichlet-multinomial likelihood ratio at a common working precision, divides it by the gene's Pearson quasi-dispersion after empirical-Bayes squeezing towards a scaled-F prior estimated across genes (the limma/edgeR quasi-likelihood approach), and refers the ratio to F(K-1, d0 + d), with BH across tested genes. Unlike the permutation default it can reach FDR 0.05 with three samples per group. In simulation (two independent runs of four batches of 2,000 genes, 20% true changes) its null rejection rate at 0.05 was 4.0-5.8% at 3 vs 3 and 6 vs 6. Realized FDR was 3.4-4.3% with equal variability or unequal depth. When one condition was four times as overdispersed it was 7.1% at 6 vs 6 but 14% +- 3% at 3 vs 3, and 34% +- 12% at 3 vs 3 when depth also differed (12-14 calls per batch). The test therefore assumes similar biological variability in both conditions. At two samples per group it holds the nominal null rate but makes almost no calls. Its significance applies to gene-level PAS usage only: it does not test individual PAS or mechanisms, and a gene that fails it loses its gene-level APA call. Diagnostics are in `details/three_seq_ql.tsv`.
+`--gene-test ql-dm` in `run-3seq`, `run-direct` and `run-isoquant` is a provisional quasi-likelihood test of the whole PAS composition. It computes the Dirichlet-multinomial likelihood ratio at a common working precision, divides it by the gene's Pearson quasi-dispersion after empirical-Bayes squeezing towards a scaled-F prior estimated across genes (the limma/edgeR quasi-likelihood approach), and refers the ratio to F(K-1, d0 + d), with BH across tested genes. Unlike exact APD permutation it can reach FDR 0.05 with three samples per group. In simulation (two independent runs of four batches of 2,000 genes, 20% true changes) its null rejection rate at 0.05 was 4.0-5.8% at 3 vs 3 and 6 vs 6. Realized FDR was 3.4-4.3% with equal variability or unequal depth. When one condition was four times as overdispersed it was 7.1% at 6 vs 6 but 14% +- 3% at 3 vs 3, and 34% +- 12% at 3 vs 3 when depth also differed (12-14 calls per batch). The test therefore assumes similar biological variability in both conditions. At two samples per group the simulated null rejection rate was 4.4–6.7%, with almost no calls. The nominal q-values are not a guarantee of realized FDR. Its significance applies to gene-level PAS usage only: it does not test individual PAS or mechanisms, and a gene that fails it loses its gene-level APA call. Diagnostics are in `details/three_seq_ql.tsv` (3'-seq) or `details/gene_ql.tsv` (direct RNA/IsoQuant). The long-read routes share the same raw-count inference kernel; end-to-end synthetic parity is not biological or protocol-specific calibration. At least two nonzero samples per condition are required per gene. Long-read data with only 2 vs 2 have particularly limited validation and power.
 
-Use `run-3seq --gene-test moderated-dm` only for explicit exploratory comparisons with earlier versions. Its asymptotic test produced excess false positives in simulations. The opt-in `dm-permutation` route uses a different statistic and adds site and mechanism tests under exchangeability. Under the APD default, canonical site and event p-values and FDRs are NA. Gene significance alone cannot identify a specific mechanism.
+Use `run-3seq --gene-test moderated-dm` only for explicit exploratory comparisons with earlier versions. Its asymptotic test produced excess false positives in simulations. The opt-in `dm-permutation` route uses a different statistic and adds site and mechanism tests under exchangeability. Under QL-DM and APD permutation, canonical site and event p-values and FDRs are NA. Gene significance alone cannot identify a specific mechanism.
 
 ### Current `run-3seq` boundaries
 
@@ -1119,7 +1123,7 @@ APAURA uses mechanism-appropriate statistical models and effect-size summaries.
 
 Methods include:
 
-- biological-sample APD permutation for bulk PAS counts and an optional experimental moderated DM test for `run-3seq`
+- gene-level QL-DM for replicated bulk PAS counts (provisional), biological-sample APD permutation as an alternative, and explicit experimental moderated DM for `run-3seq`
 - exploratory beta-binomial likelihood-ratio diagnostics for replicated PAS-usage comparisons
 - Fisher's exact testing only for genuine experimental 1-vs-1 designs;
 - Benjamini-Hochberg multiple-testing correction;
@@ -1149,15 +1153,18 @@ apa_events.tsv
 apa_sites.tsv
     PAS-level PAU and delta_PAU with statistical columns set to NA by default
 
+details/three_seq_ql.tsv
+    QL-DM diagnostics for replicated designs
+
 details/gene_permutation.tsv
-    sample-label permutation diagnostics under the default
+    APD permutation diagnostics when that route is selected
 ```
 
 For evaluable multi-PAS genes, canonical `apa.tsv` reports:
 
 ```text
 effect_size = APD
-pvalue = sample-label permutation p-value for APD
+pvalue = selected gene test p-value (NA if ineligible)
 fdr = BH-adjusted gene p-value
 ```
 
