@@ -4,6 +4,7 @@ import org.apaura.model.Sample;
 import org.apaura.model.SiteCluster;
 import org.apaura.stats.ModeratedDirichletMultinomial;
 import org.apaura.stats.MultipleTesting;
+import org.apaura.stats.QuasiDirichletMultinomial;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -52,6 +53,7 @@ public final class ThreeSeqGeneDifferential {
         public final Map<String, GeneResult> genes =
                 new LinkedHashMap<String, GeneResult>();
         public double commonPrecision = Double.NaN;
+        public String method = "moderated-dirichlet-multinomial-LRT";
 
         public GeneResult get(String geneId) {
             return genes.get(geneId);
@@ -74,7 +76,26 @@ public final class ThreeSeqGeneDifferential {
             String caseCondition,
             boolean commonOnly
     ) {
+        return test(samples, sites, control, caseCondition, commonOnly, false);
+    }
+
+    /** Quasi-likelihood F test (common working precision, empirical-Bayes dispersion). */
+    public static Batch testQuasi(List<Sample> samples, List<SiteCluster> sites, String control, String caseCondition) {
+        return test(samples, sites, control, caseCondition, false, true);
+    }
+
+    private static Batch test(
+            List<Sample> samples,
+            List<SiteCluster> sites,
+            String control,
+            String caseCondition,
+            boolean commonOnly,
+            boolean quasi
+    ) {
         Batch output = new Batch();
+        if (quasi) {
+            output.method = "quasi-likelihood-dirichlet-multinomial-F";
+        }
 
         Map<String, List<SiteCluster>> byGene =
                 groupByGene(sites);
@@ -166,30 +187,38 @@ public final class ThreeSeqGeneDifferential {
             return output;
         }
 
-        ModeratedDirichletMultinomial.BatchResult batch =
-                commonOnly ? ModeratedDirichletMultinomial.testCommonPrecision(events)
+        QuasiDirichletMultinomial.BatchResult quasiBatch = quasi
+                ? QuasiDirichletMultinomial.test(events, QuasiDirichletMultinomial.Working.COMMON) : null;
+        ModeratedDirichletMultinomial.BatchResult batch = quasi ? null
+                : commonOnly ? ModeratedDirichletMultinomial.testCommonPrecision(events)
                         : ModeratedDirichletMultinomial.test(events);
 
-        output.commonPrecision = batch.commonPrecision;
+        output.commonPrecision = quasi
+                ? (quasiBatch.results.isEmpty() ? Double.NaN : quasiBatch.results.get(0).precision)
+                : batch.commonPrecision;
 
         List<GeneResult> finite =
                 new ArrayList<GeneResult>();
 
         for (String geneId : testedGeneIds) {
             GeneResult result = output.genes.get(geneId);
-            ModeratedDirichletMultinomial.Result dm =
-                    batch.get(geneId);
-
-            if (dm == null) {
-                result.status = "dm_result_missing";
-                continue;
+            boolean converged;
+            double p, logP;
+            if (quasi) {
+                QuasiDirichletMultinomial.Result q = quasiBatch.get(geneId);
+                if (q == null) { result.status = "dm_result_missing"; continue; }
+                converged = q.converged; p = q.pvalue; logP = q.logPvalue;
+            } else {
+                ModeratedDirichletMultinomial.Result dm = batch.get(geneId);
+                if (dm == null) { result.status = "dm_result_missing"; continue; }
+                converged = dm.converged; p = dm.pvalue; logP = dm.logPvalue;
             }
 
-            result.converged = dm.converged;
-            result.pvalue = dm.pvalue;
-            result.logPvalue = dm.logPvalue;
+            result.converged = converged;
+            result.pvalue = p;
+            result.logPvalue = logP;
 
-            if (!dm.converged || !Double.isFinite(dm.pvalue)) {
+            if (!converged || !Double.isFinite(p)) {
                 result.status = "dm_not_converged";
                 continue;
             }
@@ -237,7 +266,7 @@ public final class ThreeSeqGeneDifferential {
             gene.compositionMethod =
                     result != null && result.converged
                             && Double.isFinite(result.pvalue)
-                            ? "moderated-dirichlet-multinomial-LRT"
+                            ? dm.method
                             : "not_tested";
 
             if (!gene.apaChange) {

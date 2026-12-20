@@ -263,6 +263,13 @@ public final class LongReadCanonicalAdapter {
             info.put("gene_test_eligibility", "at least two PAS, two nonzero samples per condition, valid moderated and common fits");
             info.put("gene_statistical_scope", "experimental, excess false positives observed in simulations");
             info.put("gene_test_diagnostics", "details/gene_dm.tsv");
+        } else if (threePrimeSeq && "ql-dm".equals(geneTest)) {
+            info.put("apa_summary_statistics_version", "ql-dm");
+            info.put("apa_summary_pvalue", "quasi-likelihood F test: DM likelihood ratio at the common precision divided by an empirical-Bayes Pearson dispersion, F(K-1, d0+d)");
+            info.put("apa_summary_fdr", "BH across gene-level quasi-likelihood DM tests");
+            info.put("gene_statistical_method", "quasi-likelihood DM F test (limma-style scaled-F prior on Pearson dispersions)");
+            info.put("gene_statistical_scope", "opt-in; calibrated in simulation with >=3 samples per condition and similar variability between conditions; FDR can exceed nominal when one condition is much noisier");
+            info.put("gene_test_diagnostics", "details/three_seq_ql.tsv");
         } else if (threePrimeSeq && !"dm-permutation".equals(geneTest)) {
             info.put("apa_summary_statistics_version", "moderated-dm-experimental");
             info.put("apa_summary_pvalue", "gene-level moderated Dirichlet-multinomial likelihood-ratio p-value");

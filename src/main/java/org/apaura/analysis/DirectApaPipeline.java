@@ -156,8 +156,8 @@ public final class DirectApaPipeline {
             geneTest = "moderated-dm";
         }
         boolean shared = "permutation".equals(geneTest) || "dm-permutation".equals(geneTest);
-        if (threePrimeSeq && !shared && !"moderated-dm".equals(geneTest)) {
-            throw new IllegalArgumentException("run-3seq accepts --gene-test permutation, moderated-dm or dm-permutation");
+        if (threePrimeSeq && !shared && !"moderated-dm".equals(geneTest) && !"ql-dm".equals(geneTest)) {
+            throw new IllegalArgumentException("run-3seq accepts --gene-test permutation, ql-dm, moderated-dm or dm-permutation");
         }
         if (!threePrimeSeq && !shared && !"ks".equals(geneTest) && !"common-dm".equals(geneTest)) {
             throw new IllegalArgumentException("Expected --gene-test permutation, ks, common-dm or dm-permutation");
@@ -166,6 +166,11 @@ public final class DirectApaPipeline {
         if (!(fdr > 0 && fdr <= 1)) throw new IllegalArgumentException("--fdr must be in (0,1]");
         if ("ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
+        }
+        if ("ql-dm".equals(geneTest)) {
+            System.err.println("[APAURA] ql-dm: quasi-likelihood DM F test, opt-in. Calibrated in simulation with >=3 samples"
+                    + " per condition and similar variability in both conditions; when one condition is much noisier,"
+                    + " FDR can exceed its nominal level.");
         }
         if ("moderated-dm".equals(geneTest) || "common-dm".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: " + geneTest
@@ -307,22 +312,30 @@ public final class DirectApaPipeline {
         // Do not overwrite APD permutation results or require an asymptotic fit on that path.
         if (threePrimeSeq && !"permutation".equals(geneTest)) {
 
-            ThreeSeqGeneDifferential.Batch threeSeqDm =
-                    ThreeSeqGeneDifferential.test(
-                            samples,
-                            retainedSites,
-                            control,
-                            caseCondition
-                    );
+            boolean quasi = "ql-dm".equals(geneTest);
+            if (quasi) {
+                int nControl = 0, nCase = 0;
+                for (Sample sample : samples) {
+                    if (control.equals(sample.condition)) nControl++;
+                    else if (caseCondition.equals(sample.condition)) nCase++;
+                }
+                if (Math.min(nControl, nCase) < 3) {
+                    System.err.println("[APAURA] WARNING: ql-dm with fewer than three samples in a condition"
+                            + " holds its null rate in simulation but has little power; expect few or no calls");
+                }
+            }
+            ThreeSeqGeneDifferential.Batch threeSeqDm = quasi
+                    ? ThreeSeqGeneDifferential.testQuasi(samples, retainedSites, control, caseCondition)
+                    : ThreeSeqGeneDifferential.test(samples, retainedSites, control, caseCondition);
 
-            if ("moderated-dm".equals(geneTest)) {
+            if ("moderated-dm".equals(geneTest) || quasi) {
                 ThreeSeqGeneDifferential.applyGate(differential.genes, threeSeqDm, fdr);
             }
 
             File threeSeqDmFile =
                     new File(
                             new File(outputDirectory, "details"),
-                            "three_seq_dm.tsv"
+                            quasi ? "three_seq_ql.tsv" : "three_seq_dm.tsv"
                     );
 
             ThreeSeqGeneDifferential.write(
@@ -331,7 +344,7 @@ public final class DirectApaPipeline {
             );
 
             System.err.println(
-                    "[APAURA] run-3seq gene-level moderated DM: "
+                    "[APAURA] run-3seq gene-level " + (quasi ? "quasi-likelihood DM" : "moderated DM") + ": "
                             + "common_precision="
                             + threeSeqDm.commonPrecision
                             + " output="
