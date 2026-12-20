@@ -236,155 +236,56 @@ public final class LongReadCanonicalAdapter {
                         + "then smallest mechanism p-value, "
                         + "then existing deterministic mechanism order"
         );
-        info.put(
-                "apa_summary_number_sites",
-                "PAS assigned to primary_mechanism; NA when primary_mechanism=none"
-        );
-        info.put(
-                "apa_summary_effect_size",
-                "TUTR=tutrShiftMagnitude; ALE=aleSwitchIndex; "
-                        + "IPA=abs(deltaIpaUsage); "
-                        + "internal_exon=abs(deltaInternalUsage); "
-                        + "NA when primary_mechanism=none"
-        );
-        info.put(
-                "apa_summary_pvalue",
-                inputFormat != null
-                        && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")
-                        ? "gene-level moderated Dirichlet-multinomial likelihood-ratio p-value"
-                        : "minimum tested PAS p-value within primary_mechanism; "
-                                + "NA when primary_mechanism=none"
-        );
-        info.put(
-                "apa_summary_fdr",
-                inputFormat != null
-                        && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")
-                        ? "Benjamini-Hochberg FDR across gene-level moderated Dirichlet-multinomial tests"
-                        : "minimum BH-adjusted PAS FDR within primary_mechanism; "
-                                + "NA when primary_mechanism=none"
-        );
-        info.put(
-                "details_gene_effect_size",
-                "overall gene APD_total_variation_distance"
-        );
-        info.put(
-                "details_gene_pvalue",
-                "NA; pooled ECDF maximum distance is descriptive only"
-        );
-        info.put(
-                "details_gene_fdr",
-                "NA; pooled ECDF is not a gene significance test"
-        );
-        info.put(
-                "classification_support",
-                "minimum_site_fdr<=threshold; site-derived exploratory support only; "
-                        + "mechanism calls additionally require existing mechanism effect thresholds"
-        );
-        info.put(
-                "event_pvalue_semantics",
-                "minimum tested site p-value within the mechanism"
-        );
-        info.put(
-                "event_fdr_semantics",
-                "minimum BH-adjusted site FDR within the mechanism"
-        );
-        info.put(
-                "site_fdr",
-                "Benjamini-Hochberg adjustment across tested PAS"
-        );
-
-        if (!threePrimeSeq) {
-            info.put(
-                    "apa_summary_statistics_version",
-                    "2"
-            );
-            info.put(
-                    "apa_summary_number_sites",
-                    "all retained PAS assigned to the gene"
-            );
-            info.put(
-                    "apa_summary_effect_size",
-                    "gene-level APD total variation distance"
-            );
-            info.put(
-                    "apa_summary_pvalue",
-                    "NA for descriptive ks; see gene_test for alternatives"
-            );
-            info.put(
-                    "apa_summary_fdr",
-                    "NA for descriptive ks; see gene_test for alternatives"
-            );
-            info.put(
-                    "gene_statistical_method",
-                    "descriptive pooled ECDF; no formal inference"
-            );
-            info.put(
-                    "gene_replicate_aware",
-                    "false"
-            );
-            info.put(
-                    "gene_statistical_scope",
-                    "descriptive pooled gene-level distribution only"
-            );
-            info.put(
-                    "gene_test_eligibility",
-                    "no formal inference for ks"
-            );
-            info.put(
-                    "classification_support",
-                    "gene statistics reported independently of mechanism calls; "
-                    + "mechanism calls retain existing site-level FDR "
-                    + "and mechanism effect thresholds"
-            );
-            info.put(
-                    "event_statistical_scope",
-                    "site-derived evidence; not an independent event-level test"
-            );
-            info.put(
-                    "missing_statistics",
-                    "NA denotes unavailable or inapplicable statistical evidence"
-            );
-        }
-
-        if (!threePrimeSeq) {
-            info.put("gene_test", geneTest);
-            info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau; independent of changed_mechanisms");
-            info.put("changed_mechanisms_semantics", "legacy site-derived mechanism calls; not independent mechanism-level omnibus tests");
-            if ("permutation".equals(geneTest)) {
-                info.put("apa_summary_statistics_version", "4-permutation-reference");
-                info.put("apa_summary_pvalue", "replicate-label permutation of APD on equal-weight sample PAU vectors");
-                info.put("apa_summary_fdr", "BH over eligible permutation tests; dependence/calibration limitations apply");
-                info.put("gene_statistical_method", "exact when <=20000 label assignments; otherwise 9999 draws, plus-one p");
-                info.put("gene_replicate_aware", "true");
-                info.put("gene_statistical_scope", "provisional reference; requires exchangeable independent samples, not merely equal mean PAU under unequal noise");
-                info.put("gene_test_eligibility", "all selected samples have retained PAS evidence; >=2 per group; prefilter depth threshold holds for every allocation; >=2 active PAS");
-                info.put("gene_test_diagnostics", "details/gene_permutation.tsv");
-                info.put("permutation_seed", "20261213 plus stable gene ID hash");
-            }
-            if ("common-dm".equals(geneTest)) {
-                info.put("apa_summary_statistics_version", "3-experimental");
-                info.put("apa_summary_pvalue", "common-precision Dirichlet-multinomial asymptotic LRT");
-                info.put("apa_summary_fdr", "BH across valid common-precision gene tests");
-                info.put("gene_statistical_method", "common precision estimated from gene PAS count matrices; moderated-fit eligibility retained");
-                info.put("gene_replicate_aware", "true");
-                info.put("gene_test_eligibility", "at least two PAS, two nonzero samples per condition, valid moderated and common fits");
-                info.put("gene_statistical_scope", "experimental; heterogeneous-precision calibration pending");
-                info.put("gene_test_diagnostics", "details/gene_dm.tsv; no KS fallback");
-            }
-        }
-
-        if (threePrimeSeq) {
-            info.put("apa_summary_number_sites", "all retained gene PAS");
-            info.put("apa_summary_effect_size", "gene-level APD total variation distance");
-            info.put("gene_test", "moderated-dm");
-            info.put("gene_statistical_scope", "replicate-aware asymptotic LRT; small-cohort calibration limitations apply");
-            info.put("missing_statistics", "NA when gene DM unavailable; no site or KS fallback");
-            info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau; independent of changed_mechanisms");
-            info.put("changed_mechanisms_semantics", "legacy site-derived calls gated by gene DM; not independent event-level omnibus tests");
+        info.put("bulk_inference_revision", "apd-default-dev1");
+        info.put("gene_test", threePrimeSeq && "ks".equals(geneTest) ? "moderated-dm" : geneTest);
+        info.put("apa_summary_number_sites", "all retained PAS assigned to the gene");
+        info.put("apa_summary_effect_size", "equal-weight mean sample PAU on retained PAS, APD total variation distance");
+        info.put("details_gene_effect_size", "overall gene APD_total_variation_distance");
+        info.put("details_gene_pvalue", "NA for pooled ECDF, descriptive only");
+        info.put("details_gene_fdr", "NA for pooled ECDF, descriptive only");
+        info.put("gene_candidate_rule", "finite gene FDR <= fdr_threshold AND APD >= min_delta_pau, independent of changed_mechanisms");
+        info.put("gene_replicate_aware", Boolean.toString(threePrimeSeq || !"ks".equals(geneTest)));
+        info.put("missing_statistics", "NA when ineligible or unavailable. No fallback to another test.");
+        if ("permutation".equals(geneTest)) {
+            info.put("apa_summary_statistics_version", "4-permutation-reference");
+            info.put("apa_summary_pvalue", "biological-sample label permutation of APD on retained PAS");
+            info.put("apa_summary_fdr", "BH over eligible gene permutation tests, including limited resolution");
+            info.put("gene_statistical_method", "exact up to 20000 label assignments, otherwise 9999 draws with plus-one p");
+            info.put("gene_statistical_scope", "independent exchangeable sample vectors required. No pairing, blocking or unequal-noise correction.");
+            info.put("gene_test_eligibility", ">=2 samples per group, all covered, >=2 active PAS and prefilter depth passes under every allocation");
+            info.put("gene_test_diagnostics", "details/gene_permutation.tsv");
+            info.put("permutation_seed", "20261213 plus stable gene ID hash");
+            info.put("permutation_resolution", "minimum exact symmetric p is 1/3 for 2v2 and 0.1 for 3v3. See minimum_p_bound and status in diagnostics.");
+        } else if ("common-dm".equals(geneTest)) {
+            info.put("apa_summary_statistics_version", "3-experimental");
+            info.put("apa_summary_pvalue", "common-precision Dirichlet-multinomial asymptotic LRT");
+            info.put("apa_summary_fdr", "BH across valid common-precision gene tests");
+            info.put("gene_statistical_method", "common precision estimated from gene PAS count matrices, moderated-fit eligibility retained");
+            info.put("gene_test_eligibility", "at least two PAS, two nonzero samples per condition, valid moderated and common fits");
+            info.put("gene_statistical_scope", "experimental, excess false positives observed in simulations");
+            info.put("gene_test_diagnostics", "details/gene_dm.tsv");
+        } else if (threePrimeSeq && !"dm-permutation".equals(geneTest)) {
+            info.put("apa_summary_statistics_version", "moderated-dm-experimental");
+            info.put("apa_summary_pvalue", "gene-level moderated Dirichlet-multinomial likelihood-ratio p-value");
+            info.put("apa_summary_fdr", "BH across gene-level moderated Dirichlet-multinomial tests");
+            info.put("gene_statistical_method", "moderated DM asymptotic LRT");
+            info.put("gene_statistical_scope", "experimental, excess false positives observed in simulations");
+            info.put("gene_test_diagnostics", "details/three_seq_dm.tsv");
+        } else if ("ks".equals(geneTest)) {
+            info.put("apa_summary_statistics_version", "2");
+            info.put("apa_summary_pvalue", "NA for descriptive ks");
+            info.put("apa_summary_fdr", "NA for descriptive ks");
+            info.put("gene_statistical_method", "descriptive pooled ECDF");
+            info.put("gene_statistical_scope", "descriptive only");
+            info.put("gene_test_eligibility", "no formal inference for ks");
         }
 
         info.put("statistical_validation", "PROVISIONAL; independent genome-wide and biological validation pending");
         if (siteLrtDiagnosticOnly) {
+            info.put("apa_summary_primary_mechanism", "NA in canonical tables");
+            info.put("event_pvalue_semantics", "NA in canonical tables");
+            info.put("event_fdr_semantics", "NA in canonical tables");
+            info.put("site_fdr", "NA in canonical tables");
             info.put("site_statistical_scope", "beta-binomial site LRT is diagnostic only (liberal at small n): canonical site and event pvalue/fdr are NA; values in details/apa_sites.tsv and details/apa.tsv");
             info.put("event_statistical_scope", "no calibrated event-level test in this route; use --gene-test dm-permutation for permutation-calibrated mechanism tests");
             info.put("changed_mechanisms_semantics", "NA in canonical tables: legacy calls gated on the beta-binomial site LRT are in details/apa.tsv");
@@ -392,6 +293,9 @@ public final class LongReadCanonicalAdapter {
         }
         if ("dm-permutation".equals(geneTest)) {
             info.put("gene_test", "dm-permutation");
+            info.put("event_pvalue_semantics", "mechanism-specific permutation test, TUTR adjusted across planned branches");
+            info.put("event_fdr_semantics", "BH across eligible gene-mechanism hypotheses");
+            info.put("site_fdr", "BH across eligible PAS");
             info.put("apa_summary_statistics_version", "exchangeable-dm-score-reference");
             info.put("apa_summary_pvalue", "DM score calibrated by biological-sample label permutation");
             info.put("apa_summary_fdr", "Benjamini-Hochberg within gene family");

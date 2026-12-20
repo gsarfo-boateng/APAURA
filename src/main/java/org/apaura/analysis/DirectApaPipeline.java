@@ -23,6 +23,7 @@ import java.util.Set;
 
 /** End-to-end long-read/direct-RNA APA analysis pipeline. */
 public final class DirectApaPipeline {
+    public static final String DEFAULT_GENE_TEST = "permutation";
     private DirectApaPipeline() {
     }
 
@@ -118,8 +119,7 @@ public final class DirectApaPipeline {
                 aleThreshold,
                 ipaThreshold,
                 tutrThreshold,
-                inputFormat != null && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")
-                        ? "ks" : "permutation"
+                DEFAULT_GENE_TEST
         );
     }
 
@@ -151,21 +151,26 @@ public final class DirectApaPipeline {
     ) throws Exception {
         boolean threePrimeSeq = inputFormat != null
                 && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:");
-        // run-3seq's historical default is the moderated DM LRT, carried internally as "ks".
-        if ("moderated-dm".equals(geneTest)) {
-            if (!threePrimeSeq) throw new IllegalArgumentException("--gene-test moderated-dm applies to run-3seq only");
-            geneTest = "ks";
-        } else if (threePrimeSeq && "ks".equals(geneTest)) {
+        if (threePrimeSeq && "ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: run-3seq --gene-test ks is a deprecated alias of moderated-dm");
+            geneTest = "moderated-dm";
         }
-        if (!"ks".equals(geneTest) && !"common-dm".equals(geneTest) && !"permutation".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
-            throw new IllegalArgumentException("--gene-test must be permutation, ks (descriptive only), common-dm, or dm-permutation");
+        boolean shared = "permutation".equals(geneTest) || "dm-permutation".equals(geneTest);
+        if (threePrimeSeq && !shared && !"moderated-dm".equals(geneTest)) {
+            throw new IllegalArgumentException("run-3seq accepts --gene-test permutation, moderated-dm or dm-permutation");
         }
-        if (threePrimeSeq && !"ks".equals(geneTest) && !"dm-permutation".equals(geneTest)) {
-            throw new IllegalArgumentException("run-3seq accepts --gene-test moderated-dm (default) or dm-permutation");
+        if (!threePrimeSeq && !shared && !"ks".equals(geneTest) && !"common-dm".equals(geneTest)) {
+            throw new IllegalArgumentException("Expected --gene-test permutation, ks, common-dm or dm-permutation");
         }
-        if (!threePrimeSeq && "ks".equals(geneTest)) {
+        if (control.equals(caseCondition)) throw new IllegalArgumentException("Control and case must be distinct");
+        if (!(fdr > 0 && fdr <= 1)) throw new IllegalArgumentException("--fdr must be in (0,1]");
+        if ("ks".equals(geneTest)) {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
+        }
+        if ("moderated-dm".equals(geneTest) || "common-dm".equals(geneTest)) {
+            System.err.println("[APAURA] WARNING: " + geneTest
+                    + " is an explicit experimental analysis. Simulations show excess false positives."
+                    + " Treat its p-values and FDRs as exploratory.");
         }
         File outputDirectory = ensureOutputDirectory(outDir);
         File detailsDirectory =
@@ -275,7 +280,7 @@ public final class DirectApaPipeline {
         );
 
         
-        if (!threePrimeSeq && "permutation".equals(geneTest)) {
+        if ("permutation".equals(geneTest)) {
             GenePermutation.run(samples, retainedSites, differential.genes,
                     filtered.geneTotals, control, caseCondition, minGeneReads, fdr,
                     new File(detailsDirectory, "gene_permutation.tsv"));
@@ -299,9 +304,8 @@ public final class DirectApaPipeline {
             System.err.println("[APAURA] experimental common DM precision=" + dm.commonPrecision);
         }
 
-        // APAURA_RUN_3SEQ_DM_GATE
-        if (inputFormat != null
-                && inputFormat.toLowerCase(Locale.ROOT).startsWith("3seq:")) {
+        // Do not overwrite APD permutation results or require an asymptotic fit on that path.
+        if (threePrimeSeq && !"permutation".equals(geneTest)) {
 
             ThreeSeqGeneDifferential.Batch threeSeqDm =
                     ThreeSeqGeneDifferential.test(
@@ -311,11 +315,9 @@ public final class DirectApaPipeline {
                             caseCondition
                     );
 
-            ThreeSeqGeneDifferential.applyGate(
-                    differential.genes,
-                    threeSeqDm,
-                    fdr
-            );
+            if ("moderated-dm".equals(geneTest)) {
+                ThreeSeqGeneDifferential.applyGate(differential.genes, threeSeqDm, fdr);
+            }
 
             File threeSeqDmFile =
                     new File(

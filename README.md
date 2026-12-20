@@ -1,6 +1,6 @@
 # APAURA
 
-> **Current release: [v0.10.1-r2](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r2)** (internal version 0.10.1) with the independent-review repairs. The original v0.10.1 release is kept unchanged for manuscript reproducibility. Statistical calibration and scientific validation remain open; see [limitations](benchmark/LIMITATIONS.md) and the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). sc3UTR licensing is resolved (GPL-3.0-only; see [NOTICE](NOTICE.md)).
+> **Development review candidate (0.10.1):** This branch includes audited changes beyond the historical GitHub release. The linked v0.10.1 download is the unchanged historical build. Build candidate packages from this exact commit; see the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). Statistical calibration, scientific validation and recovered-source licensing are still open.
 
 
 **Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis**
@@ -20,28 +20,31 @@ APAURA supports:
 - single-cell APA analysis;
 - RNA-binding-protein motif enrichment;
 - publication-oriented APA locus visualization.
+
 ```text
-   ___    ____   ___   _   _  ____    ___
-  / _ \  |  _ \ / _ \ | | | ||  _ \  / _ \
- / /_\ \ | |_) / /_\ \| | | || |_) |/ /_\ \
-/  _  _ \|  __/  _  _ | |_| ||  _ < |  _  |
-\_/ \_/ /|_|   \_/ \_/ \___/ |_| \_\|_| |_|
+                                               ___    ____   ___   _   _  ____    ___
+                                              / _ \  |  _ \ / _ \ | | | ||  _ \  / _ \
+                                             / /_\ \ | |_) / /_\ \| | | || |_) |/ /_\ \
+                                            /  _  _ \|  __/  _  _ | |_| ||  _ < |  _  |
+                                            \_/ \_/ /|_|   \_/ \_/ \___/ |_| \_\|_| |_|
 
-Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
+                                            APAURA v0.10.1
+                                            Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
 
-modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rbp-enrich | ends
+                                            modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rbp-enrich | ends
 ```
+
 ---
 
 ## Installation
 
-APAURA v0.10.1-r2 is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**.
+The historical APAURA v0.10.1 release is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**. The review candidate is built separately; see the notice above.
 
 For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only.
 
 Download the appropriate file from:
 
-**[APAURA v0.10.1-r2 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r2)**
+**[APAURA v0.10.1 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1)**
 
 ### macOS Apple Silicon
 
@@ -50,13 +53,13 @@ For Apple Silicon Macs including M1, M2, M3, and M4:
 Download:
 
 ```text
-apaura-v0.10.1-r2-macos-arm64.tar.gz
+apaura-v0.10.1-macos-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r2-macos-arm64.tar.gz
+tar -xzf apaura-v0.10.1-macos-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -94,13 +97,13 @@ Then run:
 Download:
 
 ```text
-apaura-v0.10.1-r2-macos-x64.tar.gz
+apaura-v0.10.1-macos-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r2-macos-x64.tar.gz
+tar -xzf apaura-v0.10.1-macos-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -122,13 +125,13 @@ For standard Intel/AMD Linux systems:
 Download:
 
 ```text
-apaura-v0.10.1-r2-linux-x64.tar.gz
+apaura-v0.10.1-linux-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r2-linux-x64.tar.gz
+tar -xzf apaura-v0.10.1-linux-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -148,13 +151,13 @@ Check the installation:
 Download:
 
 ```text
-apaura-v0.10.1-r2-linux-arm64.tar.gz
+apaura-v0.10.1-linux-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r2-linux-arm64.tar.gz
+tar -xzf apaura-v0.10.1-linux-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -224,13 +227,13 @@ Each release archive and JAR is accompanied by a `.sha256` file.
 On macOS:
 
 ```bash
-shasum -a 256 -c apaura-v0.10.1-r2-macos-arm64.tar.gz.sha256
+shasum -a 256 -c apaura-v0.10.1-macos-arm64.tar.gz.sha256
 ```
 
 On Linux:
 
 ```bash
-sha256sum -c apaura-v0.10.1-r2-linux-x64.tar.gz.sha256
+sha256sum -c apaura-v0.10.1-linux-x64.tar.gz.sha256
 ```
 
 ---
@@ -240,7 +243,7 @@ sha256sum -c apaura-v0.10.1-r2-linux-x64.tar.gz.sha256
 APAURA is also distributed as:
 
 ```text
-APAURA-v0.10.1-r2.jar
+APAURA-v0.10.1.jar
 ```
 
 The portable JAR requires **Java 8 or newer**.
@@ -254,19 +257,19 @@ java -version
 Check APAURA:
 
 ```bash
-java -jar APAURA-v0.10.1-r2.jar version
+java -jar APAURA-v0.10.1.jar version
 ```
 
 Show help:
 
 ```bash
-java -jar APAURA-v0.10.1-r2.jar --help
+java -jar APAURA-v0.10.1.jar --help
 ```
 
 For example:
 
 ```bash
-java -jar APAURA-v0.10.1-r2.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
+java -jar APAURA-v0.10.1.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
 ```
 
 The native executable and Java JAR expose the same APAURA command interface.
@@ -541,38 +544,13 @@ Relative paths are resolved relative to the sample sheet.
 
 ### Gene-level inference
 
-For replicated genes with at least two retained PAS and at least two evaluable samples per condition, the primary gene-level test is a **moderated Dirichlet-multinomial likelihood-ratio test**.
+The default for `run-3seq`, `run-direct` and `run-isoquant` is `--gene-test permutation`. First normalize each biological sample over its retained PAS, then give the sample vectors equal weight within each condition. The statistic is the total variation distance (APD) between the two mean vectors. The test compares the observed APD with APDs obtained by reallocating whole samples to groups of the same sizes. APAURA applies Benjamini–Hochberg correction to all eligible genes in this comparison.
 
-For a gene with `K` retained PAS, biological replicate `s` contributes:
+The null requires independent samples that are exchangeable across conditions. Pairing, batch effects and condition-dependent noise or depth can invalidate unrestricted permutations. Each tested gene needs at least two active PAS, at least two replicates per group, retained evidence in every selected sample and sufficient prefilter depth for every label allocation.
 
-```text
-C_gs = (C_g1s, C_g2s, ..., C_gKs)
-```
+The smallest attainable exact p-value in a balanced design is `2 / choose(2n, n)`. At two or three samples per group this is 1/3 or 0.10 respectively. Neither design can reach 5% FDR with this symmetric test. Report APD, direction and coverage. A lack of calls at that resolution leaves biological differences unresolved. See `details/gene_permutation.tsv` for the tested family, eligibility, tail count and resolution.
 
-APAURA compares:
-
-```text
-H0: control and case share the same PAS composition
-H1: control and case have different PAS compositions
-```
-
-using:
-
-```text
-LR = 2 × (logLik_full - logLik_null)
-```
-
-Gene-level p-values are adjusted using Benjamini-Hochberg FDR.
-
-In canonical `apa.tsv`:
-
-```text
-effect_size = APD
-pvalue = moderated Dirichlet-multinomial gene-level p-value
-fdr = BH-adjusted gene-level DM FDR (provisional asymptotic inference)
-```
-
-`apa_sites.tsv` remains PAS-level and contains PAU, ΔPAU, and PAS-level statistics.
+Use `run-3seq --gene-test moderated-dm` only for explicit exploratory comparisons with earlier versions. Its asymptotic test produced excess false positives in simulations. The opt-in `dm-permutation` route uses a different statistic and adds site and mechanism tests under exchangeability. Under the APD default, canonical site and event p-values and FDRs are NA. Gene significance alone cannot identify a specific mechanism.
 
 ### Current `run-3seq` boundaries
 
@@ -1120,8 +1098,8 @@ APAURA uses mechanism-appropriate statistical models and effect-size summaries.
 
 Methods include:
 
-- moderated Dirichlet-multinomial likelihood-ratio testing for replicated `run-3seq` gene-level PAS composition;
-- beta-binomial likelihood-ratio testing for replicated PAS-usage comparisons;
+- biological-sample APD permutation for bulk PAS counts and an optional experimental moderated DM test for `run-3seq`
+- exploratory beta-binomial likelihood-ratio diagnostics for replicated PAS-usage comparisons
 - Fisher's exact testing only for genuine experimental 1-vs-1 designs;
 - Benjamini-Hochberg multiple-testing correction;
 - weighted positional indices for TUTR and ALE;
@@ -1148,18 +1126,18 @@ apa_events.tsv
     TUTR/ALE/IPA event interpretation
 
 apa_sites.tsv
-    PAS-level PAU, delta_PAU, and site-level statistics
+    PAS-level PAU and delta_PAU with statistical columns set to NA by default
 
-details/three_seq_dm.tsv
-    moderated Dirichlet-multinomial diagnostics
+details/gene_permutation.tsv
+    sample-label permutation diagnostics under the default
 ```
 
 For evaluable multi-PAS genes, canonical `apa.tsv` reports:
 
 ```text
 effect_size = APD
-pvalue = moderated Dirichlet-multinomial gene-level p-value
-fdr = BH-adjusted gene-level DM FDR (provisional asymptotic inference)
+pvalue = sample-label permutation p-value for APD
+fdr = BH-adjusted gene p-value
 ```
 
 Use `apa_sites.tsv` to identify the individual PAS contributing to a gene-level compositional change.

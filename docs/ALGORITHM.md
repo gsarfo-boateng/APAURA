@@ -117,63 +117,25 @@ Positive values indicate relative IPA gain in the case condition; negative value
 
 APAURA extracts defined sequence windows around regulated features and scores supplied motifs against foreground/background sequence sets. These outputs are candidate regulatory associations, not direct binding evidence.
 
-## Protocol-aware 3′-end sequencing: gene-level composition
+## Bulk PAS composition and sample-label inference
 
-For `run-3seq`, each biological replicate contributes a PAS count vector for gene `g`:
+The default for `run-3seq`, `run-direct` and `run-isoquant` is `--gene-test permutation`. First normalize each biological sample over its retained PAS, then give the sample vectors equal weight within each condition. The statistic is the total variation distance (APD) between the two mean vectors. The test compares the observed APD with APDs obtained by reallocating whole samples to groups of the same sizes. APAURA applies Benjamini–Hochberg correction to all eligible genes in this comparison.
 
-```text
-C_gs = (C_g1s, C_g2s, ..., C_gKs)
-```
+The null requires independent samples that are exchangeable across conditions. Pairing, batch effects and condition-dependent noise or depth can invalidate unrestricted permutations. Each tested gene needs at least two active PAS, at least two replicates per group, retained evidence in every selected sample and sufficient prefilter depth for every label allocation.
 
-where `K` is the number of retained PAS.
+The smallest attainable exact p-value in a balanced design is `2 / choose(2n, n)`. At two or three samples per group this is 1/3 or 0.10 respectively. Neither design can reach 5% FDR with this symmetric test. Report APD, direction and coverage. A lack of calls at that resolution leaves biological differences unresolved. See `details/gene_permutation.tsv` for the tested family, eligibility, tail count and resolution.
 
-The replicated gene-level null and alternative are:
+Use `run-3seq --gene-test moderated-dm` only for explicit exploratory comparisons with earlier versions. Its asymptotic test produced excess false positives in simulations. The opt-in `dm-permutation` route uses a different statistic and adds site and mechanism tests under exchangeability. Under the APD default, canonical site and event p-values and FDRs are NA. Gene significance alone cannot identify a specific mechanism.
 
-```text
-H0: control and case share the same PAS composition
-H1: control and case have different PAS compositions
-```
-
-APAURA fits a moderated Dirichlet-multinomial model and compares the full and null models with:
-
-```text
-LR = 2 × (logLik_full - logLik_null)
-```
-
-The test has `K - 1` compositional degrees of freedom in the corresponding unmoderated two-group formulation. The moderated implementation estimates a common precision across testable genes to stabilize gene-level inference.
-
-Gene-level p-values are adjusted across evaluable `run-3seq` genes using Benjamini-Hochberg FDR.
-
-The statistical hierarchy is:
-
-```text
-gene level   moderated Dirichlet-multinomial LRT + BH FDR
-site level   beta-binomial PAS testing + BH FDR
-magnitude    APD / mechanism-specific effect sizes
-direction    WPI / ALE / IPA transcript-aware metrics
-```
-
-APD is:
-
-```text
-APD = 0.5 × sum_k |PAU_case,k - PAU_control,k|
-```
-
-For TUTR events, positive ΔWPI denotes distal movement/lengthening and negative ΔWPI denotes proximal movement/shortening. PAS order is transcript-aware, including minus-strand genes.
-
-## Long-read gene inference audit candidate (Phase 3A)
-
-The historical pooled-read tie-adjusted ECDF normal approximation is retired. Pooled ECDF D, signed D and maximum location remain descriptive; the z, p and FDR fields are NA. For direct-RNA and IsoQuant, `--gene-test permutation` is the provisional default; `--gene-test ks` explicitly requests descriptive-only gene results. `common-dm` remains experimental, with no pooled-KS fallback. The run-3seq gene-level moderated DM path is unchanged pending calibration; its legacy pooled ECDF statistics are likewise descriptive only.
+For direct RNA and IsoQuant, `--gene-test ks` is descriptive only. The explicit `common-dm` route uses an experimental common precision and showed excess false positives in simulations.
 
 The reference permutation statistic is the total variation distance (APD) between condition means of per-biological-sample normalized retained PAS counts. Whole sample labels are permuted with fixed group sizes. All assignments are evaluated when there are <=20,000; otherwise 9,999 uniform random assignments are drawn with a reproducible per-gene seed and the plus-one p-value `(b+1)/(B+1)`. No reads are permuted. The test requires at least two samples per group, retained PAS evidence from every selected sample and at least two active sites. Because existing gene-depth filtering depends on the condition labels, the reference test further requires that the sum of the smallest `min(n_control,n_case)` prefilter gene totals reaches `--min-gene-reads`; thus the depth filter would pass under every assignment. The upstream pooled site/usage filters depend on pooled selected samples, not the allocation. Genes failing the invariant eligibility checks retain descriptive results but no permutation p/FDR. BH is applied over all finite eligible gene p-values, including those whose permutation resolution is limited. The diagnostics are in `details/gene_permutation.tsv`.
 
-This tests exchangeability of independent sample-level composition vectors; it is not generally exact for equal means under condition-dependent depth, unequal dispersion, pairing or batch structure. No claim of empirical FDR control is made before calibration. The exact symmetric balanced-design lower bound is `2 / choose(n_control+n_case,n_control)`; 2v2 and 3v3 cannot reach raw p <= 0.05, and multiple testing further reduces power. The Monte Carlo floor is 0.0001 with the current draw count, which can also limit genome-wide power. This is a reference audit implementation, not the final recommended production method. Site beta-binomial/Fisher and legacy mechanism flags and p/q remain exploratory; these are not independent mechanism-level tests. A gene-level permutation p/FDR is not proof of any particular mechanism. `apa_change` and `changed_mechanisms` still follow legacy site-derived semantics in this intermediate candidate; do not interpret them as validated gene-level decisions. The next statistical stage must evaluate calibrated model-based methods and the reporting hierarchy. The historical release remains archived.
+The exact calculation includes the observed assignment and ties. The Monte Carlo minimum is 0.0001. The gene candidate flag requires gene BH at or below the configured FDR threshold and APD at or above `--min-delta-pau`. The FDR of a subset selected by effect size is not guaranteed by BH on the entire family.
 
 ### Statistical audit status (0.10.1 development source)
 
-The moderated DM remains the intended gene-level framework. The existing
-asymptotic DM and per-site ML beta-binomial p/q values are experimental:
-independent simulations reproduced inflated FDR. A finite fit and a small
+The asymptotic DM and site beta-binomial models remain experimental. Simulations showed inflated FDR. A finite fit and a small
 q-value do not establish calibrated biological inference. Permutation is a
 reference for exchangeable sample-level compositions, not a universal test
 of equal means. Legacy site-derived mechanism flags are exploratory, not

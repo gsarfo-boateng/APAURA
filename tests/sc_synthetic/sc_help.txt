@@ -1,4 +1,4 @@
-APAURA v0.10.1
+APAURA v0.10.1 [development build, bulk APD default]
 Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
 
 Usage:

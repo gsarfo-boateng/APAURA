@@ -322,7 +322,7 @@ public final class APAURA {
                 args.getDouble("min-ale-switch", 0.10),
                 args.getDouble("min-ipa-delta", 0.10),
                 args.getDouble("min-tutr-shift", 0.10),
-                args.get("gene-test", args.get("input-format", defaultInputFormat).toLowerCase(java.util.Locale.ROOT).startsWith("3seq:") ? "moderated-dm" : "permutation")
+                args.get("gene-test", DirectApaPipeline.DEFAULT_GENE_TEST)
         );
     }
 
@@ -774,7 +774,9 @@ public final class APAURA {
                 "  --min-ale-switch FLOAT    minimum ALE branch-distribution switch [0.10]",
                 "  --fdr FLOAT               FDR threshold [0.05]",
                 "  --gene-test permutation|ks|common-dm|dm-permutation [permutation; provisional]",
-                 "                             ks: descriptive only; no gene p/FDR",
+                "                             permutation requires exchangeable biological samples",
+                "                             Minimum exact APD p is 1/3 at 2v2 and 0.10 at 3v3",
+                "                             ks: descriptive only; no gene p/FDR",
                 "                             common-dm: experimental replicate-aware LRT",
                 "                             dm-permutation: exchangeable sample DM-score reference (also run-3seq)",
                 "  --wpi-threshold FLOAT     shortening/lengthening threshold [0.10]",
@@ -911,9 +913,11 @@ public final class APAURA {
                 "  --min-ale-switch FLOAT    minimum ALE branch switch [0.10]",
                 "  --fdr FLOAT               FDR threshold [0.05]",
                 "  --wpi-threshold FLOAT     shortening/lengthening threshold [0.10]",
-                "  --gene-test moderated-dm|dm-permutation [moderated-dm; provisional]",
-                "                            moderated-dm: asymptotic moderated DM LRT, liberal at",
-                "                            small n; dm-permutation: sample-label permutation",
+                "  --gene-test permutation|moderated-dm|dm-permutation [permutation]",
+                "                            permutation requires exchangeable biological samples",
+                "                            Minimum exact APD p is 1/3 at 2v2 and 0.10 at 3v3",
+                "                            moderated-dm is experimental and can inflate false positives",
+                "                            dm-permutation also tests sites and mechanisms",
                 "  --min-internal-exon-delta FLOAT [0.10]",
                 "  --min-ipa-delta FLOAT     IPA gain/loss threshold [0.10]",
                 "  --min-tutr-shift FLOAT    TUTR shift threshold [0.10]",

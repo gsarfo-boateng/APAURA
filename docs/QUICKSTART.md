@@ -140,10 +140,10 @@ Primary outputs:
 apa.tsv
 apa_events.tsv
 apa_sites.tsv
-details/three_seq_dm.tsv
+details/gene_permutation.tsv
 ```
 
-For replicated multi-PAS genes, `apa.tsv` uses the moderated Dirichlet-multinomial gene-level p-value, BH FDR, and APD effect size. `apa_sites.tsv` retains PAS-level PAU, ΔPAU, and beta-binomial statistics.
+Use `apa.tsv` for gene APD, the sample-label permutation p-value and its BH adjustment. With two or three samples in each group, exact p-values cannot reach 0.05. The default reports site usage and effects with unavailable site and event p-values.
 
 See `docs/TUTORIAL_3SEQ.md` for the full tutorial.
 

@@ -1,5 +1,8 @@
 # APAURA 0.10.1 statistical review candidate (local, publication blocked)
 
+> Historical record for earlier builds. The development candidate now uses APD permutation as the bulk default, including `run-3seq`. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
+
+
 Base: uploaded consolidated source snapshot from commit 086f5e3. This is a single review candidate, not a released replacement. The previous corrected source backend remains the default and the existing historical embedded binaries remain available. The new wrapper and statistics are different from earlier releases; retain the old complete APAURA JAR when byte-for-byte historical reproduction is required.
 
 ## Scope and decisions

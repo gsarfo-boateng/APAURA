@@ -95,15 +95,26 @@ class Phase4ConsistencyRegressionTest {
     @Test void run3SeqGeneTestNamesAreExplicit() throws Exception {
         Path help = tmp.resolve("help.log");
         assertEquals(0, run(help, "run-3seq", "--help"));
-        assertTrue(new String(Files.readAllBytes(help), StandardCharsets.UTF_8).contains("--gene-test moderated-dm|dm-permutation"));
+        assertTrue(new String(Files.readAllBytes(help), StandardCharsets.UTF_8).contains("--gene-test permutation|moderated-dm|dm-permutation"));
         String[] common = {"--samples", "examples/samples.tsv", "--gtf", "examples/mini.gtf", "--control", "control",
             "--case", "treated", "--cluster-distance", "0", "--min-gene-reads", "10", "--min-site-reads", "5", "--min-pau", "0.01"};
         Path out = tmp.resolve("three");
         List<String> a = new ArrayList<String>(); a.add("run-3seq"); Collections.addAll(a, common); a.add("--out"); a.add(out.toString());
         assertEquals(0, run(tmp.resolve("three.log"), a.toArray(new String[0])));
-        assertTrue(Files.readAllLines(out.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=moderated-dm"));
+        assertTrue(Files.readAllLines(out.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=permutation"));
+        assertFalse(Files.exists(out.resolve("details/three_seq_dm.tsv")));
+        assertEquals(1.0 / 3.0, Double.parseDouble(rows(out.resolve("apa.tsv")).get(0).get("pvalue")), 1e-9);
+        assertEquals("limited_permutation_resolution", rows(out.resolve("details/gene_permutation.tsv")).get(0).get("status"));
+        for (String method : Arrays.asList("moderated-dm", "permutation", "dm-permutation")) {
+            List<String> args = new ArrayList<String>(a.subList(0, a.size() - 2));
+            Path dir = tmp.resolve("three-" + method);
+            Collections.addAll(args, "--gene-test", method, "--out", dir.toString());
+            assertEquals(0, run(tmp.resolve(method + ".log"), args.toArray(new String[0])));
+            assertTrue(Files.readAllLines(dir.resolve("run_info.txt"), StandardCharsets.UTF_8).contains("gene_test=" + method));
+            if ("permutation".equals(method)) assertArrayEquals(Files.readAllBytes(out.resolve("apa.tsv")), Files.readAllBytes(dir.resolve("apa.tsv")));
+        }
         List<String> b = new ArrayList<String>(a.subList(0, a.size() - 2));
-        Collections.addAll(b, "--gene-test", "permutation", "--out", tmp.resolve("bad3").toString());
+        Collections.addAll(b, "--gene-test", "common-dm", "--out", tmp.resolve("bad3").toString());
         assertEquals(2, run(tmp.resolve("bad3.log"), b.toArray(new String[0])));
         List<String> c = new ArrayList<String>(); c.add("run-direct"); Collections.addAll(c, common);
         Collections.addAll(c, "--gene-test", "moderated-dm", "--out", tmp.resolve("badd").toString());

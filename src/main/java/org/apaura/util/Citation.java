@@ -16,7 +16,7 @@ public final class Citation {
     }
 
     public static void printBanner() {
-        System.out.println(TOOL_NAME + " v" + VERSION);
+        System.out.println(TOOL_NAME + " v" + VERSION + " [development build, bulk APD default]");
         System.out.println(FULL_NAME);
         System.out.println();
     }

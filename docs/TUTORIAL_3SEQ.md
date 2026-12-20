@@ -16,7 +16,7 @@ You need:
 - APAURA v0.10.1 or later with `run-3seq`;
 - aligned BAM or SAM files for each biological sample;
 - a matching GTF/GTF.GZ annotation;
-- at least two biological replicates per condition for replicated gene-level moderated Dirichlet-multinomial inference;
+- at least two independent biological replicates in each group for sample-label permutation, subject to the resolution limits in section 7
 - at least two retained PAS per gene for gene-level compositional testing.
 
 Check the command:
@@ -134,7 +134,7 @@ TUTR / ALE / IPA architecture and mechanism analysis
     ↓
 PAS-level differential usage
     ↓
-gene-level moderated Dirichlet-multinomial testing
+gene-level APD permutation by default
     ↓
 canonical APAURA output
 ```
@@ -153,42 +153,15 @@ delta_PAU_k = mean(PAU_case,k) - mean(PAU_control,k)
 
 Positive ΔPAU indicates increased usage in the case condition; negative ΔPAU indicates decreased usage.
 
-## 7. Gene-level moderated Dirichlet-multinomial test
+## 7. Gene-level inference
 
-For a gene with `K` retained PAS, each sample contributes:
+The default for `run-3seq`, `run-direct` and `run-isoquant` is `--gene-test permutation`. First normalize each biological sample over its retained PAS, then give the sample vectors equal weight within each condition. The statistic is the total variation distance (APD) between the two mean vectors. The test compares the observed APD with APDs obtained by reallocating whole samples to groups of the same sizes. APAURA applies Benjamini–Hochberg correction to all eligible genes in this comparison.
 
-```text
-C_gs = (C_g1s, C_g2s, ..., C_gKs)
-```
+The null requires independent samples that are exchangeable across conditions. Pairing, batch effects and condition-dependent noise or depth can invalidate unrestricted permutations. Each tested gene needs at least two active PAS, at least two replicates per group, retained evidence in every selected sample and sufficient prefilter depth for every label allocation.
 
-The test asks whether the whole PAS composition changes:
+The smallest attainable exact p-value in a balanced design is `2 / choose(2n, n)`. At two or three samples per group this is 1/3 or 0.10 respectively. Neither design can reach 5% FDR with this symmetric test. Report APD, direction and coverage. A lack of calls at that resolution leaves biological differences unresolved. See `details/gene_permutation.tsv` for the tested family, eligibility, tail count and resolution.
 
-```text
-H0: control and case share the same PAS composition
-H1: control and case have different PAS compositions
-```
-
-The likelihood-ratio statistic is:
-
-```text
-LR = 2 × (logLik_full - logLik_null)
-```
-
-APAURA applies Benjamini-Hochberg correction across evaluable gene-level tests.
-
-The moderated implementation estimates a common precision parameter across testable genes to stabilize inference.
-
-Current requirements:
-
-- at least two retained PAS;
-- at least two evaluable control replicates;
-- at least two evaluable case replicates.
-
-A single-PAS gene is reported as:
-
-```text
-insufficient_sites
-```
+Use `run-3seq --gene-test moderated-dm` only for explicit exploratory comparisons with earlier versions. Its asymptotic test produced excess false positives in simulations. The opt-in `dm-permutation` route uses a different statistic and adds site and mechanism tests under exchangeability. Under the APD default, canonical site and event p-values and FDRs are NA. Gene significance alone cannot identify a specific mechanism.
 
 ## 8. Effect size and direction
 
@@ -215,19 +188,19 @@ Minus-strand genes are handled in transcript orientation.
 apa.tsv
 apa_events.tsv
 apa_sites.tsv
-apa_architecture.tsv
-pas_all.bed
-pas.bed
-pas_counts.tsv
-pau.tsv
+details/apa_architecture.tsv
+details/pas_all.bed
+details/pas.bed
+details/pas_counts.tsv
+details/pau.tsv
 run_info.txt
 details/
 ```
 
-Additional `run-3seq` diagnostic:
+The default test writes its diagnostics here.
 
 ```text
-details/three_seq_dm.tsv
+details/gene_permutation.tsv
 ```
 
 ### `apa.tsv`
@@ -235,20 +208,20 @@ details/three_seq_dm.tsv
 Primary gene-level table:
 
 ```text
-pvalue = moderated DM gene-level p-value
-fdr = BH-adjusted DM FDR
+pvalue = sample-label permutation p-value for APD
+fdr = BH-adjusted gene p-value
 effect_size = APD
 ```
 
 ### `apa_sites.tsv`
 
-PAS-level table with PAU, ΔPAU, p-value, FDR, and status. Replicated PAS-level inference uses beta-binomial testing.
+This table contains PAS-level PAU and ΔPAU. Only the optional DM permutation route reports site p-values and FDRs here.
 
 ### `apa_events.tsv`
 
 Mechanism/event table for TUTR, ALE, IPA, and supported combinations.
 
-### `details/three_seq_dm.tsv`
+### Optional moderated DM diagnostics in `details/three_seq_dm.tsv`
 
 ```text
 gene_id
@@ -287,7 +260,7 @@ Then inspect:
 3. Not every protocol preset has been independently benchmarked.
 4. `run-3seq` expects aligned BAM/SAM input, not FASTQ.
 5. Moderated gene-level DM requires biological replication and at least two retained PAS.
-6. `apa.tsv` is the primary gene-level inference table; PAS-level significance localizes contributing sites.
+6. Gene-level support applies to overall usage. Check the test and eligibility before interpreting specific sites.
 
 ## 12. Reproducibility
 

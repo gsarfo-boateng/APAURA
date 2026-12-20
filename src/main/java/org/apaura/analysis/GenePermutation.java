@@ -58,7 +58,15 @@ public final class GenePermutation {
                 w.write(gene.geneId+"\t"+r.nControl+"\t"+r.nCase+"\t"+r.nSites+"\t"+fmt(r.observed)+"\t"+fmt(r.p)+"\t"+fmt(r.q)+"\t"+r.method+"\t"+r.permutations+"\t"+r.extreme+"\t"+fmt(r.minP)+"\t"+r.status+"\n");
             }
         }
-        System.err.println("[APAURA] provisional gene APD permutation tested="+valid.size()+" of "+genes.size()+"; exchangeability and FDR calibration limitations apply");
+        System.err.println("[APAURA] gene APD permutation tested=" + valid.size() + " of " + genes.size()
+                + ". Independent, exchangeable biological samples are required.");
+        if (!valid.isEmpty() && valid.get(0).minP > alpha) {
+            Result example = valid.get(0);
+            System.err.println("[APAURA] WARNING: limited_permutation_resolution for "
+                    + example.nControl + " vs " + example.nCase + ". Minimum possible p >= "
+                    + fmt(example.minP) + " exceeds " + alpha
+                    + ". No gene can pass this FDR threshold. Report descriptive effect sizes.");
+        }
     }
 
     private static Result test(String geneId,List<Sample> samples,List<SiteCluster> sites,
