@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use APAURA, please cite this software and record the exact source commit or binary SHA-256; review candidates retain version 0.10.1."
+message: "If you use APAURA, please cite this software and record the exact source commit or binary SHA-256."
 title: "APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis"
 type: software
 
@@ -13,8 +13,7 @@ authors:
   - family-names: "Wang"
     given-names: "Lili"
 
-version: "0.10.1"
-date-released: "2026-10-06"
+version: "1.0.0"
 license: GPL-3.0-only
 
 repository-code: "https://github.com/gsarfo-boateng/APAURA"

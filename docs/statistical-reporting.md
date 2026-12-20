@@ -1,6 +1,6 @@
 # Historical APAURA v0.10.1 statistical reporting update
 
-> **Historical specification:** The text below records an earlier implementation, not the current default. The upcoming source uses provisional QL-DM for replicated bulk designs and the APD permutation route for unreplicated descriptive designs; pooled KS is descriptive only. Source-backed single-cell uses one JS family. The optional `dm-permutation` route and remaining limitations are documented in [the current statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
+> **Historical specification:** The text below records an earlier implementation, not the current default. APAURA v1.0.0 uses provisional QL-DM for replicated bulk designs and the APD permutation route for unreplicated descriptive designs; pooled KS is descriptive only. Source-backed single-cell uses one JS family. The optional `dm-permutation` route and remaining limitations are documented in [the current statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
 
 
 The three canonical TSV headers remain 15/14/14 columns; single-cell adds group.

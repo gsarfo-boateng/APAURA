@@ -69,21 +69,25 @@ jobs:
 
           echo "All native CLI smoke tests passed."
 
+      - name: Read project version
+        run: |
+          echo "VERSION=$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("pom.xml").getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')" >> "$GITHUB_ENV"
+
       - name: Prepare Linux release artifact
         run: |
-          cp target/apaura apaura-v0.10.1-linux-x64
-          chmod +x apaura-v0.10.1-linux-x64
+          cp target/apaura apaura-v${VERSION}-linux-x64
+          chmod +x apaura-v${VERSION}-linux-x64
 
-          sha256sum apaura-v0.10.1-linux-x64 \
-            > apaura-v0.10.1-linux-x64.sha256
+          sha256sum apaura-v${VERSION}-linux-x64 \
+            > apaura-v${VERSION}-linux-x64.sha256
 
-          cat apaura-v0.10.1-linux-x64.sha256
+          cat apaura-v${VERSION}-linux-x64.sha256
 
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: apaura-v0.10.1-linux-x64
+          name: apaura-v${{ env.VERSION }}-linux-x64
           path: |
-            apaura-v0.10.1-linux-x64
-            apaura-v0.10.1-linux-x64.sha256
+            apaura-v${{ env.VERSION }}-linux-x64
+            apaura-v${{ env.VERSION }}-linux-x64.sha256
           retention-days: 7

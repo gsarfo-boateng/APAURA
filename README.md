@@ -1,13 +1,10 @@
 # APAURA
 
-> **Current release: [v0.10.1-r3](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r3)** (internal version 0.10.1) with the independent-review repairs and replicate-aware APD permutation as the default bulk gene test. Earlier releases (v0.10.1, v0.10.1-r2) are kept unchanged for reproducibility. Statistical calibration and scientific validation remain open; see [limitations](benchmark/LIMITATIONS.md) and the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). sc3UTR licensing is resolved (GPL-3.0-only; see [NOTICE](NOTICE.md)).
-
-> **Development source:** the upcoming build uses the design-based QL-DM default described below; the linked existing release is unchanged.
-
+> **APAURA v1.0.0 — first formal release.** The default for replicated count-based bulk comparisons is QL-DM; unreplicated comparisons retain descriptive effects. Earlier v0.10.1, v0.10.1-r2 and v0.10.1-r3 are development snapshots retained for provenance. See [statistical limitations](benchmark/LIMITATIONS.md) before interpreting nominal FDR. Source and release archives are GPL-3.0-only; see [NOTICE](NOTICE.md).
 
 **Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis**
 
-[![Version](https://img.shields.io/badge/version-0.10.1-blue.svg)](#citation)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#citation)
 [![Java](https://img.shields.io/badge/Java-8%2B-orange.svg)](#portable-java-jar)
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
@@ -37,13 +34,13 @@ modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rb
 
 ## Installation
 
-APAURA v0.10.1-r3 is distributed as **precompiled native executables for macOS, Linux and Windows** and as a **portable Java JAR**. Each archive contains `BUILD_INFO.txt` with the source commit, platform and build toolchain.
+APAURA v1.0.0 is distributed as **precompiled native executables for macOS, Linux and Windows** and as a **portable Java JAR**. Each archive contains `BUILD_INFO.txt` with the source commit, platform and build toolchain.
 
 For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only.
 
 Download the appropriate file from:
 
-**[APAURA v0.10.1-r3 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r3)**
+**[APAURA v1.0.0 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v1.0.0)**
 
 ### macOS Apple Silicon
 
@@ -52,13 +49,13 @@ For Apple Silicon Macs including M1, M2, M3, and M4:
 Download:
 
 ```text
-apaura-v0.10.1-r3-macos-arm64.tar.gz
+apaura-v1.0.0-macos-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r3-macos-arm64.tar.gz
+tar -xzf apaura-v1.0.0-macos-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -79,7 +76,7 @@ Show help:
 ./apaura --help
 ```
 
-If macOS blocks the downloaded executable because it is not notarized, remove the quarantine attribute:
+The executables are not notarized. If you have verified the release checksum and your institution allows it, you can remove the quarantine attribute:
 
 ```bash
 xattr -d com.apple.quarantine apaura
@@ -96,13 +93,13 @@ Then run:
 Download:
 
 ```text
-apaura-v0.10.1-r3-macos-x64.tar.gz
+apaura-v1.0.0-macos-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r3-macos-x64.tar.gz
+tar -xzf apaura-v1.0.0-macos-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -124,13 +121,13 @@ For standard Intel/AMD Linux systems:
 Download:
 
 ```text
-apaura-v0.10.1-r3-linux-x64.tar.gz
+apaura-v1.0.0-linux-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r3-linux-x64.tar.gz
+tar -xzf apaura-v1.0.0-linux-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -150,13 +147,13 @@ Check the installation:
 Download:
 
 ```text
-apaura-v0.10.1-r3-linux-arm64.tar.gz
+apaura-v1.0.0-linux-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-r3-linux-arm64.tar.gz
+tar -xzf apaura-v1.0.0-linux-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -176,13 +173,13 @@ Check the installation:
 Download:
 
 ```text
-apaura-v0.10.1-r3-windows-x64.zip
+apaura-v1.0.0-windows-x64.zip
 ```
 
-Extract the archive (for example with File Explorer, or in PowerShell):
+Alternatively download the standalone `apaura-v1.0.0-windows-x64.exe` and rename it to `apaura.exe`. For the archive, extract it (for example with File Explorer, or in PowerShell):
 
 ```powershell
-Expand-Archive apaura-v0.10.1-r3-windows-x64.zip -DestinationPath apaura
+Expand-Archive apaura-v1.0.0-windows-x64.zip -DestinationPath apaura
 ```
 
 Check the installation:
@@ -191,7 +188,7 @@ Check the installation:
 .\apaura\apaura.exe version
 ```
 
-Windows does not ship samtools, so BAM/CRAM input and paired-end short-read processing need a samtools build on your `PATH` (or `--samtools FILE`). `plot-region` needs R. Windows SmartScreen may warn that the executable is unsigned; choose "More info", then "Run anyway".
+Windows does not ship samtools, so BAM/CRAM input and paired-end short-read processing need a samtools build on your `PATH` (or `--samtools FILE`). `plot-region` needs R. Windows SmartScreen may warn that the executable is unsigned. Verify the SHA-256 against the release before deciding whether to run it; follow your institution’s security policy.
 
 ### Add APAURA to your PATH
 
@@ -243,18 +240,18 @@ sudo mv apaura /usr/local/bin/apaura
 
 ### Verify SHA-256 checksums
 
-Each release archive and JAR is accompanied by a `.sha256` file.
+Each release archive, raw native executable and JAR has an entry in `SHA256SUMS.txt` and an individual `.sha256` file. Standalone `BUILD_INFO-*.txt` files identify the exact tag, source commit, platform and tested scope. Native archives include the executable, license and notices.
 
 On macOS:
 
 ```bash
-shasum -a 256 -c apaura-v0.10.1-r3-macos-arm64.tar.gz.sha256
+shasum -a 256 -c apaura-v1.0.0-macos-arm64.tar.gz.sha256
 ```
 
 On Linux:
 
 ```bash
-sha256sum -c apaura-v0.10.1-r3-linux-x64.tar.gz.sha256
+sha256sum -c apaura-v1.0.0-linux-x64.tar.gz.sha256
 ```
 
 ---
@@ -264,7 +261,7 @@ sha256sum -c apaura-v0.10.1-r3-linux-x64.tar.gz.sha256
 APAURA is also distributed as:
 
 ```text
-APAURA-v0.10.1-r3.jar
+APAURA-v1.0.0.jar
 ```
 
 The portable JAR requires **Java 8 or newer**.
@@ -278,19 +275,19 @@ java -version
 Check APAURA:
 
 ```bash
-java -jar APAURA-v0.10.1-r3.jar version
+java -jar APAURA-v1.0.0.jar version
 ```
 
 Show help:
 
 ```bash
-java -jar APAURA-v0.10.1-r3.jar --help
+java -jar APAURA-v1.0.0.jar --help
 ```
 
 For example:
 
 ```bash
-java -jar APAURA-v0.10.1-r3.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
+java -jar APAURA-v1.0.0.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
 ```
 
 The native executable and Java JAR expose the same APAURA command interface.
@@ -1186,7 +1183,7 @@ Run the synthetic regression suite with:
 bash tests/run_tests.sh
 ```
 
-APAURA v0.10.1 includes synthetic regression coverage for:
+APAURA v1.0.0 includes synthetic regression coverage for:
 
 - SAM and BAM reading;
 - true 3'-end/direct-RNA analysis;
@@ -1205,7 +1202,7 @@ APAURA v0.10.1 includes synthetic regression coverage for:
 For the validated release:
 
 ```text
-All APAURA v0.10.1 synthetic tests passed.
+All APAURA v1.0.0 synthetic tests passed.
 ```
 
 Synthetic tests verify implementation against constructed truth. They do not independently establish sensitivity, specificity, or calibration across every biological dataset or sequencing protocol.
@@ -1216,7 +1213,7 @@ Real-data benchmarking remains important.
 
 # Current boundaries
 
-APAURA v0.10.1 has several intentional boundaries:
+APAURA v1.0.0 has several intentional boundaries:
 
 - conventional fragmented RNA-seq endpoints are not treated as direct cleavage-site observations;
 - short-read analysis is annotation-guided rather than a general de novo PAS breakpoint-discovery engine;
@@ -1264,7 +1261,7 @@ apaura citation
 
 Please cite:
 
-> **Boateng-Sarfo G, Niewold E, Sigor S, Wang L. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 0.10.1, 2026.**
+> **Boateng-Sarfo G, Niewold E, Sigor S, Wang L. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 1.0.0, 2026.**
 
 A machine-readable citation is provided in:
 
@@ -1292,12 +1289,12 @@ Copyright © 2026 George Boateng-Sarfo
 
 ## Statistical reporting update
 
-APAURA remains v0.10.1. The three canonical TSV headers are unchanged.
+APAURA v1.0.0 retains the three canonical TSV headers.
 See [statistical reporting and limitations](docs/statistical-reporting.md) and
 [experimental common DM](docs/experimental-common-dm.md).
 
-Local review candidate: see [FINAL_REVIEW_LIMITATIONS.md](docs/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration and licensing remain open.
+For historical review records see [FINAL_REVIEW_LIMITATIONS.md](docs/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration remains open; recovered-source licensing is resolved as documented in NOTICE.md.
 
-### Local statistical-review candidate (not a validated release)
+### Statistical scope and limitations
 
 The optional `--gene-test dm-permutation` reference route for direct RNA, IsoQuant and 3'-end sequencing uses label-blind pooled DM scores and sample-label permutations with separate gene, site and mechanism BH families. It requires exchangeable independent biological samples and has limited small-cohort resolution. It does not replace or certify the historical moderated DM LRT. Single-cell source comparison now uses a single JS distribution family; Welch and within-sample context/interaction contrasts are diagnostic only. See [statistical review limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md) before interpreting any p-values or FDRs. Short-read pseudo-count calibration and complete biological validation remain open.

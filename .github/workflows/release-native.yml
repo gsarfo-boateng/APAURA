@@ -1,4 +1,4 @@
-name: Build and release native APAURA binaries
+name: Build and draft APAURA release
 
 on:
   push:
@@ -6,229 +6,208 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
-    name: Test and build portable JAR
+    name: Full JVM validation and portable JAR
     runs-on: ubuntu-24.04
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up GraalVM Community JDK 21
-        uses: actions/setup-java@v6
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
         with:
-          distribution: graalvm-community
           java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: maven
-
-      - name: Show tool versions
-        run: |
-          java --version
-          mvn --version
-          native-image --version
-
-      - name: Install samtools (paired-end collation tests)
-        run: sudo apt-get update && sudo apt-get install -y samtools
-
-      - name: Full Maven build and tests
-        run: mvn clean package
-
-      - name: Prepare portable JAR
+      - run: sudo apt-get update && sudo apt-get install -y samtools python3
+      - name: Maven, integration and statistical closure
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p release
-          cp target/APAURA.jar "release/APAURA-v${VERSION}.jar"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mvn -B clean verify
+          java -jar target/APAURA.jar version | tee version.txt
+          grep -Fx "APAURA ${GITHUB_REF_NAME#v}" version.txt
+          VERSION=$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("pom.xml").getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')
+          test "v$VERSION" = "$GITHUB_REF_NAME"
+          grep -Fx "version: \"$VERSION\"" CITATION.cff
+          cat > "$RUNNER_TEMP/run-jar" <<'EOF'
+          #!/usr/bin/env bash
+          exec java -jar "$GITHUB_WORKSPACE/target/APAURA.jar" "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/run-jar"
+          APAURA_NATIVE_EXECUTABLE="$RUNNER_TEMP/run-jar" bash tests/run_tests.sh
+          APAURA_NATIVE_EXECUTABLE="$RUNNER_TEMP/run-jar" bash tests/run_statistical_closure.sh "$RUNNER_TEMP/jvm-closure"
+      - name: Package portable JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          cp target/APAURA.jar "release/APAURA-${GITHUB_REF_NAME}.jar"
+          git show HEAD:LICENSE > release/LICENSE.txt
+          git show HEAD:NOTICE.md > release/NOTICE.md
+          cp "RELEASE_NOTES_${GITHUB_REF_NAME}.md" release/
           {
             echo "tool=APAURA"
-            echo "release=${GITHUB_REF_NAME}"
-            echo "commit=${GITHUB_SHA}"
+            echo "release=$GITHUB_REF_NAME"
+            echo "commit=$GITHUB_SHA"
             echo "platform=portable-jar"
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
             echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "runner=${RUNNER_OS} ${RUNNER_ARCH}"
-            java --version 2>&1 | head -1 | sed 's/^/java=/'
-            mvn --version 2>&1 | head -1 | sed 's/^/maven=/'
-          } > "release/APAURA-v${VERSION}.BUILD_INFO.txt"
-          (
-            cd release
-            shasum -a 256 "APAURA-v${VERSION}.jar" \
-              > "APAURA-v${VERSION}.jar.sha256"
-          )
-
-      - name: Upload portable JAR artifact
-        uses: actions/upload-artifact@v7
+            echo "validation=full Maven JVM integration and statistical closure PASS"
+            java --version
+            mvn --version
+          } > release/BUILD_INFO-portable-jar.txt
+          (cd release; sha256sum "APAURA-${GITHUB_REF_NAME}.jar" > "APAURA-${GITHUB_REF_NAME}.jar.sha256")
+      - uses: actions/upload-artifact@v7
         with:
           name: release-jar
           path: release/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reports-jvm
+          path: target/surefire-reports/
+          if-no-files-found: warn
 
   native:
-    name: Native ${{ matrix.platform }}-${{ matrix.arch }}
+    name: Native ${{ matrix.platform }}
     needs: verify
-
     strategy:
       fail-fast: false
       matrix:
         include:
           - runner: macos-15
-            platform: macos
-            arch: arm64
+            platform: macos-arm64
           - runner: macos-15-intel
-            platform: macos
-            arch: x64
+            platform: macos-x64
           - runner: ubuntu-24.04
-            platform: linux
-            arch: x64
+            platform: linux-x64
           - runner: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
+            platform: linux-arm64
           - runner: windows-2022
-            platform: windows
-            arch: x64
-
+            platform: windows-x64
     runs-on: ${{ matrix.runner }}
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up GraalVM Community JDK 21
-        uses: actions/setup-java@v6
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
         with:
-          distribution: graalvm-community
           java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: maven
-
-      - name: Install Linux native-image prerequisites
+      - name: Linux prerequisites
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential zlib1g-dev
-
-      - name: Set up MSVC for native-image
+        run: sudo apt-get update && sudo apt-get install -y samtools python3 build-essential zlib1g-dev
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew list samtools >/dev/null 2>&1 || brew install samtools
+      - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Show build environment
+      - name: Build native executable and run Maven tests
         shell: bash
         run: |
           set -euo pipefail
-          NI=native-image
-          if [ "${RUNNER_OS}" = "Windows" ]; then NI=native-image.cmd; fi
-          uname -a
-          java --version
-          mvn --version
-          "$NI" --version
-
-      - name: Build native executable
-        run: mvn -DskipTests package -Pnative
-
-      - name: Smoke-test native executable
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mvn -B clean verify -Pnative
+      - name: Native smoke checks and design-routing regression
         shell: bash
         run: |
           set -euo pipefail
           EXE=target/apaura
-          if [ "${RUNNER_OS}" = "Windows" ]; then EXE=target/apaura.exe; fi
+          PY=python3
+          if [ "$RUNNER_OS" = Windows ]; then EXE=target/apaura.exe; PY=python; fi
           test -f "$EXE"
-          "./$EXE" version
-          "./$EXE" --help >/dev/null
-          "./$EXE" run-3seq --help >/dev/null
-          "./$EXE" run-direct --help >/dev/null
-          "./$EXE" run-isoquant --help >/dev/null
-          "./$EXE" short-read --help >/dev/null
-
-      - name: Package native executable
+          "./$EXE" version | tee version.txt
+          tr -d '\r' < version.txt | grep -Fx "APAURA ${GITHUB_REF_NAME#v}"
+          for mode in run-3seq run-direct run-isoquant short-read sc plot-region rbp-enrich ends; do
+            "./$EXE" "$mode" --help > /dev/null
+          done
+          "$PY" tests/validation/check_ql_modes.py "$PWD/$EXE"
+      - name: Full native integration and closure on Unix
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          BASE="apaura-v${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}"
-          EXE=apaura
-          if [ "${RUNNER_OS}" = "Windows" ]; then EXE=apaura.exe; fi
-
-          mkdir -p package
-          cp "target/$EXE" "package/$EXE"
-          chmod 755 "package/$EXE"
+          APAURA_NATIVE_EXECUTABLE="$PWD/target/apaura" bash tests/run_tests.sh
+          APAURA_NATIVE_EXECUTABLE="$PWD/target/apaura" bash tests/run_statistical_closure.sh "$RUNNER_TEMP/native-closure"
+      - name: Package and record platform build
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXE=target/apaura
+          PY=python3
+          NI=native-image
+          SCOPE="Full Maven; native CLI, QL routing, integration and closure PASS"
+          if [ "$RUNNER_OS" = Windows ]; then
+            EXE=target/apaura.exe
+            PY=python
+            NI=native-image.cmd
+            SCOPE="Maven; native CLI and QL routing PASS; samtools-dependent native suite not asserted"
+          fi
           {
             echo "tool=APAURA"
-            echo "release=${GITHUB_REF_NAME}"
-            echo "commit=${GITHUB_SHA}"
-            echo "platform=${{ matrix.platform }}-${{ matrix.arch }}"
+            echo "release=$GITHUB_REF_NAME"
+            echo "commit=$GITHUB_SHA"
+            echo "platform=${{ matrix.platform }}"
             echo "runner=${{ matrix.runner }}"
             echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            "./package/$EXE" version 2>&1 | head -1 | sed 's/^/apaura_version=/'
-            NI=native-image
-            if [ "${RUNNER_OS}" = "Windows" ]; then NI=native-image.cmd; fi
-            "$NI" --version 2>&1 | head -1 | sed 's/^/native_image=/' || true
-            uname -sm 2>/dev/null | sed 's/^/build_os=/' || true
-          } > package/BUILD_INFO.txt
-
-          if [ "${RUNNER_OS}" = "Windows" ]; then
-            ASSET="${BASE}.zip"
-            (cd package && 7z a -tzip "../$ASSET" "$EXE" BUILD_INFO.txt >/dev/null)
-            sha256sum "$ASSET" > "${ASSET}.sha256"
-          else
-            ASSET="${BASE}.tar.gz"
-            tar -czf "$ASSET" -C package "$EXE" BUILD_INFO.txt
-            shasum -a 256 "$ASSET" > "${ASSET}.sha256"
-          fi
-
-          echo "Created:"
-          ls -lh "$ASSET" "${ASSET}.sha256"
-
-      - name: Upload native artifact
-        uses: actions/upload-artifact@v7
+            echo "validation=$SCOPE"
+            java --version
+            mvn --version
+            "$NI" --version
+          } > platform-info.txt
+          "$PY" scripts/package_release.py package --tag "$GITHUB_REF_NAME" --platform "${{ matrix.platform }}" --binary "$EXE" --info platform-info.txt --output release
+      - uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.platform }}-${{ matrix.arch }}
-          path: |
-            apaura-v*.tar.gz
-            apaura-v*.zip
-            apaura-v*.sha256
+          name: release-${{ matrix.platform }}
+          path: release/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reports-${{ matrix.platform }}
+          path: target/surefire-reports/
+          if-no-files-found: warn
 
-  release:
-    name: Publish GitHub Release
-    needs:
-      - verify
-      - native
+  draft:
+    name: Verify all assets and create draft (no automatic publication)
+    needs: [verify, native]
     runs-on: ubuntu-24.04
-
+    permissions:
+      contents: write
     steps:
-      - name: Download all release artifacts
-        uses: actions/download-artifact@v8
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release
           merge-multiple: true
-
-      - name: Show release files
+      - name: Validate complete release package
+        shell: bash
         run: |
-          find release -maxdepth 1 -type f -print | sort
-          echo
-          ls -lh release
-
-      - name: Create or update GitHub Release
+          set -euo pipefail
+          python3 scripts/package_release.py verify --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --output release
+          (cd release; sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-release-assets
+          path: release/
+          if-no-files-found: error
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-
-          TAG="$GITHUB_REF_NAME"
-          REPO="$GITHUB_REPOSITORY"
-
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; refusing to overwrite immutable assets." >&2
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Refusing to overwrite it." >&2
             exit 1
-          else
-            gh release create "$TAG" \
-              release/* \
-              --repo "$REPO" \
-              --title "APAURA ${TAG}" \
-              --generate-notes \
-              --verify-tag
           fi
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" --title "APAURA $GITHUB_REF_NAME" \
+            --notes-file "release/RELEASE_NOTES_${GITHUB_REF_NAME}.md" \
+            --verify-tag --draft

@@ -1,6 +1,6 @@
-# APAURA 0.10.1 statistical review candidate (local, publication blocked)
+# APAURA 0.10.1 statistical review candidate (historical development record)
 
-> Historical record for earlier builds. The upcoming development source uses QL-DM for replicated bulk comparisons and APD permutation for descriptive unreplicated comparisons. Earlier releases retain their historical defaults. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
+> Historical record for earlier builds. APAURA v1.0.0 uses QL-DM for replicated bulk comparisons and APD permutation for descriptive unreplicated comparisons. Earlier releases retain their historical defaults. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
 
 
 Base: uploaded consolidated source snapshot from commit 086f5e3. This is a single review candidate, not a released replacement. The previous corrected source backend remains the default and the existing historical embedded binaries remain available. The new wrapper and statistics are different from earlier releases; retain the old complete APAURA JAR when byte-for-byte historical reproduction is required.

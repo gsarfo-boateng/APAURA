@@ -1,0 +1,28 @@
+# APAURA v1.0.0
+
+First formal APAURA release. Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis.
+
+## Capabilities
+
+- Protocol-aware 3′-end sequencing, direct RNA and IsoQuant corrected reads.
+- Conventional short-read and source-backed single-cell APA analysis.
+- PAS usage, gene-level distribution changes, architecture annotation (TUTR, ALE, IPA and mixed), locus plotting and RBP motif enrichment.
+
+## Statistical reporting
+
+- `run-3seq`, `run-direct` and `run-isoquant` use `--gene-test auto`: QL-DM when both selected conditions have at least two biological samples; otherwise descriptive APD permutation with NA gene p/FDR. Explicit method choices remain available, with eligibility checks. No unreplicated biological significance is inferred.
+- QL-DM uses a shared working DM precision, empirical-Bayes quasi-dispersion moderation, an F reference distribution and BH gene-level adjustment. Default site/event p/FDR are NA; diagnostic and effect tables remain available. Single-cell inference uses sample-level JS permutation, not cells as independent replicates. Short-read coverage-derived statistics remain exploratory.
+- The December 2026 GSE275154 (3v3) and GSE158985 (2v2) comparisons reported 7,486 and 123 QL-DM q <= 0.05 genes, respectively, with unchanged retained PAS count matrices across the compared methods. DEXSeq concordance is supportive, not ground truth. See [benchmark limitations](https://github.com/gsarfo-boateng/APAURA/blob/v1.0.0/benchmark/LIMITATIONS.md) for evidence, low power at 2v2, unequal-dispersion FDR inflation and remaining scientific-validation boundaries. Passing software tests is not universal statistical calibration.
+
+## Distribution
+
+- Native macOS ARM64 and x86-64, Linux ARM64 and x86-64, Windows x86-64, and a portable Java JAR.
+- Raw executables and platform archives, exact source commit and toolchain build information, SHA-256 checksums, license and notices.
+- Native executables do not require Java for source-backed core commands. BAM/CRAM streams and paired-end short-read processing can require samtools; plotting requires R and its packages. Native plotting and external dependencies are not universally validated. Executables are not signed or notarized.
+- The prior v0.10.1 development snapshots retain their own immutable source tags and assets.
+
+See the [README](https://github.com/gsarfo-boateng/APAURA/blob/v1.0.0/README.md) for installation and the [citation metadata](https://github.com/gsarfo-boateng/APAURA/blob/v1.0.0/CITATION.cff).
+
+**Citation:** Boateng-Sarfo G, Niewold E, Sigor S, Wang L. APAURA: Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis. Version 1.0.0, 2026.
+
+License: GPL-3.0-only.

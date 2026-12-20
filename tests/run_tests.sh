@@ -535,4 +535,4 @@ else
   python3 tests/validation/check_ql_modes.py java -jar target/APAURA.jar
 fi
 
-echo 'All APAURA v0.10.1 synthetic tests passed.'
+echo 'All APAURA v1.0.0 synthetic tests passed.'

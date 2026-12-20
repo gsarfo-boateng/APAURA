@@ -1,8 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0]
 
-### Independent-review candidate (not a stable release)
+### First formal release
+
+- Freeze the validated bulk inference implementation at source checkpoint b0f1828. Update the version, citation and cross-platform distribution; no change to statistical kernels. QL-DM is provisional, especially at 2 vs 2 and under unequal dispersion.
+- Five native platforms and portable JAR; version/architecture checks, JVM and native integration tests, build provenance, checksums, GPL notices and draft publication after successful builds.
 
 - `--gene-test ql-dm` in run-3seq, run-direct and run-isoquant: provisional quasi-likelihood Dirichlet-multinomial F test (empirical-Bayes Pearson quasi-dispersion, F reference distribution). Gene-level only; writes `details/three_seq_ql.tsv` (3'-seq) or `details/gene_ql.tsv` (long read); warns below three samples per condition. Default auto selects QL-DM when both selected conditions have at least two biological samples, APD permutation otherwise (NA gene p/FDR for unreplicated conditions). Explicit choices remain available. Synthetic balanced and unbalanced designs verify cross-mode parity and the selected method; author-reported GSE158985 concordance is in benchmark/LIMITATIONS.md. The 2v2 power and calibration and unequal-dispersion limitations remain. Short-read runtime explicitly warns about exploratory p/FDR. Simulation tools: `tests/validation/run_ql_check.sh`; comparison with external gene tables: `tests/validation/compare_gene_calls.py`.
 
@@ -10,7 +13,7 @@
 - All permutation routes use Benjamini-Hochberg; single-cell Monte Carlo default raised to 9,999 draws.
 - `apa_change` in `details/apa.tsv` and `details/apa_architecture.tsv` follows the gene test in every route (gene FDR <= threshold and APD >= `--min-delta-pau`); site-derived mechanism calls stay in `changed_mechanisms`. With two or three replicates per condition the permutation gene tests cannot reach FDR 0.05, so no gene is called.
 - The `ModeratedDmBootstrap` validation kernel requires three replicates per condition unless validation code passes 2 explicitly; the head-to-head summary estimates realized FDR as the mean false-discovery proportion over batches, each method over its own testing family.
-- `run-3seq` defaults to biological-sample APD permutation, as `run-direct` and `run-isoquant` do; `--gene-test moderated-dm` is an explicit experimental option with a warning. A warning reports when the design's smallest exact p-value exceeds the FDR threshold.
+- Earlier review builds defaulted to biological-sample APD permutation in all three modes; `--gene-test moderated-dm` is an explicit experimental option with a warning. A warning reports when the design's smallest exact p-value exceeds the FDR threshold.
 - Release builds add Windows x86-64 and a `BUILD_INFO.txt` in every archive; published as `v0.10.1-r3`.
 - `run-3seq --gene-test moderated-dm|dm-permutation` named explicitly (`ks` kept as a deprecated alias); chi-square(1) p-values share the log-space tail used for q-values.
 - `short-read --samtools FILE`; paired-end collation tests skip without samtools; release workflows install it; test runs no longer rewrite tracked example BAMs.

@@ -1,10 +1,10 @@
 # APAURA 0.10.1 — review candidate distribution
 
-This is development source incorporating the independent-review repairs through checkpoint `8de3015` (the Phase 4 consistency repairs, the moderated DM bootstrap validation kernel and the round 5 review fixes), plus documentation and build-only packaging. The internal version is intentionally unchanged; identify each package by its full source commit in `BUILD_INFO.txt` and SHA-256. It is not the published `v0.10.1` artifact. Keep that historical tag and all its assets immutable.
+This document records historical development source incorporating the independent-review repairs through checkpoint `8de3015` (the Phase 4 consistency repairs, the moderated DM bootstrap validation kernel and the round 5 review fixes), plus documentation and build-only packaging. The internal version in the historical snapshots was intentionally unchanged; identify each package by its full source commit in `BUILD_INFO.txt` and SHA-256. It is not the published `v0.10.1` artifact. Keep that historical tag and all its assets immutable.
 
 ## Current behavior
 
-- Upcoming source (not the published r3 assets): auto selects QL-DM for all three count-based bulk modes with at least two biological samples in each condition, otherwise APD permutation with descriptive results only. See [limitations](../benchmark/LIMITATIONS.md).
+- APAURA v1.0.0 (not the historical r3 assets): auto selects QL-DM for all three count-based bulk modes with at least two biological samples in each condition, otherwise APD permutation with descriptive results only. See [limitations](../benchmark/LIMITATIONS.md).
 - Published r3 Direct RNA and IsoQuant: biological-sample APD permutation is the provisional default; `--gene-test ks` reports pooled ECDF effects descriptively with no pooled p/FDR; `common-dm` remains experimental.
 - Published r3 dedicated 3′-end sequencing uses biological-sample APD permutation by default, as in direct RNA and IsoQuant. See [assumptions and resolution](ALGORITHM.md). The explicit `moderated-dm` option is exploratory. The `dm-permutation` option tests separate gene, site and mechanism families.
 - Canonical tables (direct RNA, IsoQuant, 3'-seq): with every gene test except `dm-permutation`, the beta-binomial site LRT and the mechanism calls gated on it are reported only under `details/`; see [output schema](OUTPUT_SCHEMA.md).

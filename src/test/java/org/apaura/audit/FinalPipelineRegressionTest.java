@@ -12,5 +12,5 @@ class FinalPipelineRegressionTest {
     @Test void noHitsNotEnriched()throws Exception{assertEquals(1.0,odds(0,10,0,30),0.0);}
     @Test void allHitsNotEnriched()throws Exception{assertEquals(1.0,odds(10,10,30,30),0.0);}
     @Test void informativeOddsUnchanged()throws Exception{assertEquals((5.5*28.5)/(5.5*2.5),odds(5,10,2,30),1e-12);}
-    @Test void citationSurnameFirst(){assertTrue(Citation.CITATION.contains("Niewold E,"));assertEquals("0.10.1",Citation.VERSION);}
+    @Test void citationSurnameFirst(){assertTrue(Citation.CITATION.contains("Niewold E,"));assertEquals("1.0.0",Citation.VERSION);}
 }

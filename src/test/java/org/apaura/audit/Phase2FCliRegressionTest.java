@@ -87,7 +87,7 @@ class Phase2FCliRegressionTest {
         assertEquals(3,Files.readAllLines(tmp.resolve("out.bed"),StandardCharsets.UTF_8).size());
     }
     @Test void versionAlias() throws Exception {
-        Result r=run("-v");assertEquals(0,r.exit,r.log);assertTrue(r.log.contains("APAURA 0.10.1"),r.log);
+        Result r=run("-v");assertEquals(0,r.exit,r.log);assertTrue(r.log.contains("APAURA 1.0.0"),r.log);
     }
     @Test void singleCellHelpUnaffected() throws Exception {
         Result r=run("sc","quantify","--help");assertEquals(0,r.exit,r.log);

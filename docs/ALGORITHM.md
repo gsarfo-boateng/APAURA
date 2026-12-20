@@ -137,7 +137,7 @@ The reference permutation statistic is the total variation distance (APD) betwee
 
 The exact calculation includes the observed assignment and ties. The Monte Carlo minimum is 0.0001. The gene candidate flag requires gene BH at or below the configured FDR threshold and APD at or above `--min-delta-pau`. The FDR of a subset selected by effect size is not guaranteed by BH on the entire family.
 
-### Statistical audit status (0.10.1 development source)
+### Statistical audit status (v1.0.0; historical calibration studies)
 
 The asymptotic DM and site beta-binomial models remain experimental. Simulations showed inflated FDR. A finite fit and a small
 q-value do not establish calibrated biological inference. Permutation is a

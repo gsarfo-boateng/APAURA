@@ -99,7 +99,7 @@ class CanonicalOutputWriterTest {
         Map<String, String> info =
                 new LinkedHashMap<String, String>();
 
-        info.put("apaura_version", "0.10.1");
+        info.put("apaura_version", "1.0.0");
         info.put("mode", "short-read");
         info.put("control", "control");
         info.put("case", "case");
@@ -120,7 +120,7 @@ class CanonicalOutputWriterTest {
 
         assertTrue(
                 lines.contains(
-                        "apaura_version=0.10.1"
+                        "apaura_version=1.0.0"
                 )
         );
 

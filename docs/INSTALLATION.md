@@ -1,6 +1,6 @@
 # Installation
 
-> **Review candidate:** Native source-backed bulk and single-cell commands do not require Java. JVM builds require Java; alignment streams and paired-read processing require samtools (point `short-read --samtools FILE` at a copy that is not on PATH); plotting requires R. Building from source runs the test suite; without samtools the paired-end collation tests are skipped rather than failed. See [candidate build instructions](REVIEW_CANDIDATE_DISTRIBUTION.md). The historical released packages are unchanged.
+> **APAURA v1.0.0:** Native source-backed bulk and single-cell commands do not require Java. JVM builds require Java; alignment streams and paired-read processing require samtools (point `short-read --samtools FILE` at a copy that is not on PATH); plotting requires R. Building from source runs the test suite; without samtools the paired-end collation tests are skipped rather than failed. See [installation downloads](../README.md#installation) and the [release checklist](RELEASE_CHECKLIST.md). Historical packages remain unchanged.
 
 
 ## Core requirements
@@ -15,7 +15,7 @@
 ## Build
 
 ```bash
-git clone <YOUR-APAURA-REPOSITORY-URL>
+git clone --branch v1.0.0 https://github.com/gsarfo-boateng/APAURA.git
 cd APAURA
 mvn clean package
 ./build.sh
@@ -34,8 +34,8 @@ apaura plot-region --help
 Also verify required runtime classes are packaged:
 
 ```bash
-jar tf APAURA.jar | grep 'org/apaura/stats/MultipleTesting.class'
-jar tf APAURA.jar | grep 'org/apaura/analysis/ShortReadDifferential.class'
+jar tf target/APAURA.jar | grep 'org/apaura/stats/MultipleTesting.class'
+jar tf target/APAURA.jar | grep 'org/apaura/analysis/ShortReadDifferential.class'
 ```
 
 This catches cases where code compiled against a class that is absent from the final JAR.

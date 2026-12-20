@@ -11,6 +11,7 @@ case "$OUT/" in "$ROOT/"*) echo 'STOP: output must be outside the checkout' >&2;
 for c in git java javac mvn native-image python3 samtools shasum; do
     command -v "$c" >/dev/null || { echo "STOP: missing $c" >&2; exit 2; }
 done
+VERSION="$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("pom.xml").getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')"
 SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=12 HEAD)"
 [[ -z "$(git status --porcelain)" ]] || { git status --short >&2; exit 2; }
@@ -30,10 +31,10 @@ mkdir -p "$OUT/logs" "$OUT/assets" "$OUT/nojava" "$OUT/native_package"
 # Official full Maven build through build.sh, followed by both integration suites.
 bash tests/run_tests.sh 2>&1 | tee "$OUT/logs/jvm_integration.log"
 grep -Eq 'Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0' "$OUT/logs/jvm_integration.log"
-grep -Fq 'All APAURA v0.10.1 synthetic tests passed.' "$OUT/logs/jvm_integration.log"
+grep -Fq "All APAURA v${VERSION} synthetic tests passed." "$OUT/logs/jvm_integration.log"
 bash tests/run_statistical_closure.sh "$OUT/jvm_statistical" 2>&1 | tee "$OUT/logs/jvm_statistical.log"
 cp -R target/surefire-reports "$OUT/jvm_surefire"
-JAR="APAURA-v0.10.1-review.${SHORT}.jar"
+JAR="APAURA-v${VERSION}-review.${SHORT}.jar"
 cp target/APAURA.jar "$OUT/assets/$JAR"
 # Full Maven native build, not -DskipTests.
 mvn -B clean verify -Pnative 2>&1 | tee "$OUT/logs/native_build.log"
@@ -67,16 +68,16 @@ esac
 cp target/apaura "$OUT/native_package/apaura"
 cp LICENSE docs/REVIEW_CANDIDATE_DISTRIBUTION.md "$OUT/native_package/"
 cat > "$OUT/native_package/BUILD_INFO.txt" <<EOF
-APAURA internal version: 0.10.1
+APAURA internal version: $VERSION
 Source commit: $SHA
 Platform: $OS-$ARCH
-Status: review candidate; scientific and licensing gates open
+Status: review candidate; scientific gates open; recovered-source licensing resolved
 Full Maven, JVM and native synthetic suites: PASS
 Selected JVM/native table parity: PASS
 Native plot-region execution and scientific validation: NOT ESTABLISHED
 EOF
 cp "$OUT/native_package/BUILD_INFO.txt" "$OUT/assets/BUILD_INFO_${OS}-${ARCH}.txt"
-ASSET="apaura-v0.10.1-review.${SHORT}-${OS}-${ARCH}.tar.gz"
+ASSET="apaura-v${VERSION}-review.${SHORT}-${OS}-${ARCH}.tar.gz"
 tar -czf "$OUT/assets/$ASSET" -C "$OUT/native_package" apaura LICENSE REVIEW_CANDIDATE_DISTRIBUTION.md BUILD_INFO.txt
 (
     cd "$OUT/assets"
@@ -88,6 +89,6 @@ tar -czf "$OUT/assets/$ASSET" -C "$OUT/native_package" apaura LICENSE REVIEW_CAN
 # Avoid committing regenerated fixtures or packages.
 git status --short > "$OUT/logs/post_build_git_status.txt"
 git diff --exit-code HEAD -- src pom.xml build.sh scripts .github docs README.md CHANGELOG.md CITATION.cff
-printf '%s\n' "SOURCE_COMMIT: $SHA" "PLATFORM: $OS-$ARCH" 'MAVEN_JVM_NATIVE_SYNTHETIC: PASS' 'SELECTED_OUTPUT_PARITY: PASS' 'SC_NATIVE_SOURCE_DISPATCH: PASS_SYNTHETIC' 'STATISTICAL_AND_BIOLOGICAL_VALIDATION: OPEN' 'LICENSING: OPEN' 'PUBLIC_RELEASE: NOT PERFORMED' > "$OUT/STATUS.txt"
+printf '%s\n' "SOURCE_COMMIT: $SHA" "PLATFORM: $OS-$ARCH" 'MAVEN_JVM_NATIVE_SYNTHETIC: PASS' 'SELECTED_OUTPUT_PARITY: PASS' 'SC_NATIVE_SOURCE_DISPATCH: PASS_SYNTHETIC' 'STATISTICAL_AND_BIOLOGICAL_VALIDATION: OPEN' 'LICENSING: GPL-3.0-only; see NOTICE.md' 'PUBLIC_RELEASE: NOT PERFORMED' > "$OUT/STATUS.txt"
 cat "$OUT/STATUS.txt"
 ls -lh "$OUT/assets"

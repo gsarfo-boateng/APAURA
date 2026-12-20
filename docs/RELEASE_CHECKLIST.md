@@ -1,7 +1,6 @@
 # Release checklist
 
-> **Current release: `v0.10.1-r3`** (`v0.10.1-r2` and `v0.10.1` kept unchanged). It publishes the review candidate (internal version 0.10.1) with the independent-review repairs, built by the release workflow from its own tag. It supersedes the `v0.10.1` binaries but does not resolve the open scientific and biological gates in [REVIEW_CANDIDATE_DISTRIBUTION.md](REVIEW_CANDIDATE_DISTRIBUTION.md). Never move the `v0.10.1`, `v0.10.1-r2` or `v0.10.1-r3` tags or replace their assets. The checklist below is for a future release with its own identifier.
-
+> **APAURA v1.0.0.** Preserve historical tags/assets. The release workflow builds the exact version tag, checks artifacts, and creates a draft release only after every required job succeeds. Review the draft and publish explicitly. Scientific limitations remain in [benchmark/LIMITATIONS.md](../benchmark/LIMITATIONS.md).
 
 ## Code
 
@@ -80,9 +79,11 @@ Rscript -e 'parse(file="src/main/resources/org/apaura/plot/APAURA_region_plot.R"
 ## GitHub release
 
 - [ ] Tag release.
-- [ ] Attach final `APAURA.jar`.
-- [ ] Attach checksums if distributed.
-- [ ] Publish release notes.
+- [ ] Verify portable JAR, five raw native binaries and five archives.
+- [ ] Verify source commit and build information in each package.
+- [ ] Verify SHA256SUMS.txt, license, notices and release notes.
+- [ ] Review all platform logs, including Windows native routing tests (samtools-dependent coverage is not asserted on Windows).
+- [ ] Publish the draft explicitly.
 
 ## `run-3seq` release checks
 
@@ -90,13 +91,13 @@ Rscript -e 'parse(file="src/main/resources/org/apaura/plot/APAURA_region_plot.R"
 - [ ] Protocol list in CLI help matches `ProtocolRegistry`.
 - [ ] `generic` synthetic endpoint geometry passes.
 - [ ] `quantseq-rev` synthetic endpoint geometry passes.
-- [ ] Plus-strand TUTR synthetic gene is significant with the expected direction.
-- [ ] Minus-strand TUTR synthetic gene is significant with transcript-aware direction.
+- [ ] Plus-strand TUTR synthetic gene has the expected direction and method-specific significance.
+- [ ] Minus-strand TUTR synthetic gene has transcript-aware direction.
 - [ ] Stable synthetic gene remains non-significant.
 - [ ] Single-PAS synthetic gene is reported as `insufficient_sites`.
-- [ ] `apa.tsv` uses gene-level moderated DM p-value/FDR and APD for evaluable `run-3seq` genes.
-- [ ] `apa_sites.tsv` retains PAS-level beta-binomial inference.
-- [ ] `details/three_seq_dm.tsv` is written and contains convergence/precision diagnostics.
+- [ ] `apa.tsv` uses gene-level QL-DM p/FDR and APD for eligible replicated designs by default. Unreplicated designs have NA gene p/FDR.
+- [ ] Canonical site/event p/FDR are NA under the default routes; provisional localization diagnostics are retained under details/.
+- [ ] `details/three_seq_ql.tsv` (3seq) or `details/gene_ql.tsv` (long read) is written with QL diagnostics; APD permutation writes `details/gene_permutation.tsv`.
 - [ ] README, `docs/TUTORIAL_3SEQ.md`, QUICKSTART, OUTPUT_SCHEMA, ALGORITHM, and VALIDATION agree.
 - [ ] Internal-priming and UMI limitations are stated explicitly.
 - [ ] Full `mvn clean package` succeeds before release.
