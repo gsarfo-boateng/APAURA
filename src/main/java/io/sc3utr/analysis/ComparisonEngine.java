@@ -5,6 +5,8 @@ package io.sc3utr.analysis;
 
 import io.sc3utr.model.*;
 import io.sc3utr.stats.StatMath;
+import org.apaura.stats.ModeratedDirichletMultinomial;
+import org.apaura.stats.QuasiDirichletMultinomial;
 
 import java.util.*;
 
@@ -29,6 +31,9 @@ public final class ComparisonEngine {
     private final double minJsd;
     private final double fdr;
     private final int distributionPermutations;
+    private final boolean quasi;
+    public static final String QL_TEST = "SAMPLE_PSEUDOBULK_QL_DM_EXPERIMENTAL";
+    private static final String QL_PENDING = "SAMPLE_PSEUDOBULK_QL_DM_PENDING";
 
     public ComparisonEngine(
             Map<String, GeneSites> genes,
@@ -43,6 +48,17 @@ public final class ComparisonEngine {
             double fdr,
             int distributionPermutations
     ) {
+        this(genes, counts, samples, control, treated, minSampleCount, minConditionCount,
+                minDelta, minJsd, fdr, distributionPermutations, false);
+    }
+
+    public ComparisonEngine(
+            Map<String, GeneSites> genes, Map<Key, Map<String, Long>> counts,
+            Map<String, SampleInfo> samples, String control, String treated,
+            long minSampleCount, long minConditionCount, double minDelta,
+            double minJsd, double fdr, int distributionPermutations, boolean quasi
+    ) {
+        this.quasi = quasi;
         this.genes = genes;
         this.counts = counts;
         this.samples = samples;
@@ -67,6 +83,7 @@ public final class ComparisonEngine {
                 if (gene.nSites() < 2) continue;
                 groupResults.add(analyze(group, gene));
             }
+            if (quasi) applyQl(groupResults);
             applyFdr(groupResults);
             for (Result r : groupResults) classify(r);
             results.addAll(groupResults);
@@ -162,7 +179,10 @@ public final class ComparisonEngine {
         long minPossibleDepth = 0;
         for (int i=0;i<Math.min(controlIndices.size(),treatedIndices.size());i++)
             minPossibleDepth = Math.addExact(minPossibleDepth,selectedDepths.get(i));
-        if (replicated && completeSampleEvidence && minPossibleDepth >= minConditionCount) {
+        if (quasi) {
+            r.distributionTest = replicated && completeSampleEvidence && minPossibleDepth >= minConditionCount
+                    ? QL_PENDING : "SAMPLE_PSEUDOBULK_QL_DM_INELIGIBLE_COVERAGE_OR_REPLICATION";
+        } else if (replicated && completeSampleEvidence && minPossibleDepth >= minConditionCount) {
             long seed = 0x5C3A7L ^ gene.geneId().hashCode() ^ ((long) group.hashCode() << 32);
             r.distributionPvalue = StatMath.permutationJsPvalue(
                     controlDistributions, treatedDistributions, distributionPermutations, seed);
@@ -191,10 +211,59 @@ public final class ComparisonEngine {
             r.test = "WELCH_T_SAMPLE_UTR_INDEX_DIAGNOSTIC";
         } else {
             // Report an exploratory count-level p-value, but classification will use OBSERVED_* terminology.
-            r.pvalue = r.distributionPvalue;
+            r.pvalue = quasi
+                    ? (gene.nSites() == 2
+                        ? StatMath.fisherExactTwoSided(controlProx, controlDist, treatedProx, treatedDist)
+                        : StatMath.chiSquare2xK(pooledControl, pooledTreated))
+                    : r.distributionPvalue;
             r.test = gene.nSites() == 2 ? "FISHER_POOLED_EXPLORATORY" : "CHI_SQUARE_POOLED_EXPLORATORY";
         }
         return r;
+    }
+
+    /** Fit one common-precision QL prior per group, on raw PAS UMI pseudobulks.
+     * No cell is an independent replicate and no pooled fallback is permitted. */
+    private void applyQl(List<Result> rs) {
+        List<ModeratedDirichletMultinomial.Event> events = new ArrayList<>();
+        Map<String, Result> byId = new LinkedHashMap<>();
+        for (Result r : rs) {
+            if (!QL_PENDING.equals(r.distributionTest)) continue;
+            List<int[]> vectors = new ArrayList<>();
+            List<Integer> labels = new ArrayList<>();
+            try {
+                for (SampleInfo sample : samples.values()) {
+                    if (!sample.condition().equals(control) && !sample.condition().equals(treated)) continue;
+                    Map<String, Long> sc = counts.getOrDefault(
+                            new Key(sample.sampleId(), r.group, r.gene.geneId()), Collections.emptyMap());
+                    int[] vector = new int[r.gene.nSites()];
+                    int depth = 0;
+                    for (int i = 0; i < vector.length; i++) {
+                        vector[i] = Math.toIntExact(sc.getOrDefault(r.gene.orderedSites().get(i).siteId(), 0L));
+                        depth = Math.addExact(depth, vector[i]);
+                    }
+                    vectors.add(vector);
+                    labels.add(sample.condition().equals(control) ? 0 : 1);
+                }
+            } catch (ArithmeticException overflow) {
+                r.distributionTest = "SAMPLE_PSEUDOBULK_QL_DM_COUNT_OVERFLOW";
+                continue;
+            }
+            int[] groupLabels = new int[labels.size()];
+            for (int i = 0; i < labels.size(); i++) groupLabels[i] = labels.get(i);
+            String id = r.gene.geneId();
+            byId.put(id, r);
+            events.add(new ModeratedDirichletMultinomial.Event(id,
+                    vectors.toArray(new int[vectors.size()][]), groupLabels));
+        }
+        QuasiDirichletMultinomial.BatchResult batch = QuasiDirichletMultinomial.test(
+                events, QuasiDirichletMultinomial.Working.COMMON);
+        for (QuasiDirichletMultinomial.Result fit : batch.results) {
+            Result r = byId.get(fit.id);
+            if (fit.converged && Double.isFinite(fit.pvalue)) {
+                r.distributionPvalue = fit.pvalue;
+                r.distributionTest = QL_TEST;
+            } else r.distributionTest = "SAMPLE_PSEUDOBULK_QL_DM_FAILED";
+        }
     }
 
     private void applyFdr(List<Result> rs) {
@@ -205,7 +274,8 @@ public final class ComparisonEngine {
             Result r=rs.get(i);
             if ("REPLICATED_DIFFERENTIAL".equals(r.analysisMode) && !"LOW_COVERAGE".equals(r.test)
                     && ("SAMPLE_LABEL_PERMUTATION_JS".equals(r.distributionTest)
-                    || "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED".equals(r.distributionTest)))
+                    || "SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED".equals(r.distributionTest)
+                    || QL_TEST.equals(r.distributionTest)))
                 p[i]=r.distributionPvalue;
         }
         double[] q = org.apaura.stats.MultipleTesting.bh(p);
@@ -222,7 +292,7 @@ public final class ComparisonEngine {
         }
 
         if (r.analysisMode.equals("REPLICATED_DIFFERENTIAL")) {
-            boolean support = "SAMPLE_LABEL_PERMUTATION_JS".equals(r.distributionTest) && Double.isFinite(r.distributionQvalue) && r.distributionQvalue <= fdr;
+            boolean support = ("SAMPLE_LABEL_PERMUTATION_JS".equals(r.distributionTest) || QL_TEST.equals(r.distributionTest)) && Double.isFinite(r.distributionQvalue) && r.distributionQvalue <= fdr;
             if (support && r.deltaUtrIndex >= minDelta) {
                 r.classification = "LENGTHENING";
             } else if (support && r.deltaUtrIndex <= -minDelta) {
@@ -236,7 +306,12 @@ public final class ComparisonEngine {
                 // underpowered when very few biological samples exist. Keep it explicitly as a candidate.
                 r.classification = "COMPLEX_SWITCH_CANDIDATE";
             } else {
-                r.classification = "STABLE";
+                // Failure to reject is not evidence of stability.
+                if (r.deltaUtrIndex >= minDelta) r.classification = "OBSERVED_LENGTHENING";
+                else if (r.deltaUtrIndex <= -minDelta) r.classification = "OBSERVED_SHORTENING";
+                else if (r.gene.nSites() > 2 && Double.isFinite(r.jsDivergence) && r.jsDivergence >= minJsd)
+                    r.classification = "OBSERVED_COMPLEX_SWITCH";
+                else r.classification = "NO_MAJOR_OBSERVED_SHIFT";
             }
         } else {
             if (r.deltaUtrIndex >= minDelta) r.classification = "OBSERVED_LENGTHENING";

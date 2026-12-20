@@ -26,6 +26,7 @@ public final class ArchitectureMain {
             "all_results.tsv",
             "unified_results.tsv",
             "observed_unreplicated_events.tsv",
+            "observed_replicated_events.tsv",
             "remodeling_events.tsv",
             "reference_usage.tsv"));
 

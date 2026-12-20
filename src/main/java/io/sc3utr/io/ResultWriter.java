@@ -29,7 +29,8 @@ public final class ResultWriter {
         write(outDir.resolve("lengthening.tsv"), results, r -> r.classification.equals("LENGTHENING"));
         write(outDir.resolve("shortening.tsv"), results, r -> r.classification.equals("SHORTENING"));
         write(outDir.resolve("complex_switches.tsv"), results, r -> r.classification.equals("COMPLEX_SWITCH") || r.classification.equals("COMPLEX_SWITCH_CANDIDATE"));
-        write(outDir.resolve("observed_unreplicated_events.tsv"), results, r -> r.classification.startsWith("OBSERVED_"));
+        write(outDir.resolve("observed_unreplicated_events.tsv"), results, r -> r.classification.startsWith("OBSERVED_") && !r.analysisMode.equals("REPLICATED_DIFFERENTIAL"));
+        write(outDir.resolve("observed_replicated_events.tsv"), results, r -> r.classification.startsWith("OBSERVED_") && r.analysisMode.equals("REPLICATED_DIFFERENTIAL"));
         write(outDir.resolve("celltype_enriched_events.tsv"), results,
                 r -> r.specificityClass.startsWith("CELLTYPE_ENRICHED_") || r.specificityClass.startsWith("OBSERVED_CELLTYPE_ENRICHED_"));
         writeSummary(outDir.resolve("celltype_summary.tsv"), results);

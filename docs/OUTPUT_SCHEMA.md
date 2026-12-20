@@ -1,6 +1,6 @@
 # APAURA 1.0.0 output schema
 
-> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+> **Statistical interpretation:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
 
 
 The following compact direct RNA, IsoQuant and 3-prime sequencing headers are generated from CanonicalOutputWriter. NA denotes unavailable evidence, not proof of no change. Development commits using the same version are distinguished by commit SHA.
@@ -75,7 +75,23 @@ Single-cell compact tables prepend a `group` column to the corresponding bulk he
 
 ## Conventional short-read schema exceptions
 
-Short-read `apa.tsv` follows the canonical gene schema.
+Short-read `apa.tsv` follows the same 15-column canonical gene schema. `pvalue` and
+`fdr` are the unchanged gene omnibus (Bonferroni minimum over all planned
+native events, then BH over emitted genes). `changed_mechanisms` lists only
+replicated native events passing their configured effect and event-family FDR
+thresholds. `primary_mechanism` corresponds to the supported event with the
+lowest event FDR, then raw p-value, then event ID. `effect_size` is the effect
+of that same event; if no event is supported, it retains the lowest-p eligible
+event effect (NA if no eligible event). It is not whole-gene APD. `apa_direction`
+describes supported events only (complex for multiple mechanisms or conflicting
+supported directions, stable when tested but no supported event, not_applicable
+when untested). Stable here does not establish biological equivalence.
+Gene-level significance and event-level support are distinct; neither the
+displayed effect nor the primary mechanism necessarily belongs to the event
+that determines the omnibus p-value. That lowest-p event remains identified in
+`details/gene_statistics.tsv` under its existing `representative_event` column.
+Native individual event and site tables, quantification, and statistical
+calculations are unchanged.
 
 ### `apa_events.tsv`
 

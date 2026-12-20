@@ -144,3 +144,25 @@ apa_change == yes
 Then stratify by `apa_architecture`, `apa_direction`, and `apa_event`.
 
 Do not treat `insufficient_replicate_support` as a biological negative; it means current biological replication is insufficient for the inferential call.
+
+### Optional QL-DM method
+
+Add `--gene-test ql-dm` to request provisional QL-DM event statistics for TUTR,
+ALE and IPA. This uses the same coverage-derived evidence and gene-level
+Bonferroni/BH combination, with at least two informative biological samples
+per condition. The default `moderated-dm` route is unchanged. Both routes
+are exploratory: coverage-derived pseudo-count FDR control is not
+established, particularly for unequal variability and small designs.
+See [statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
+
+### Interpreting the compact gene table
+
+The gene p-value and FDR remain omnibus statistics. The compact direction and
+changed mechanisms reflect replicated, effect- and event-FDR-supported native
+events only. Primary mechanism and effect size refer to the same supported
+event (lowest event FDR, then raw p, then event ID); with no such event the
+effect describes the lowest-p eligible event, and the direction is stable,
+meaning no supported call. Untested genes report not_applicable and NA statistics.
+See [the output schema](OUTPUT_SCHEMA.md) for the distinction from the omnibus.
+
+See the [CLL 10-vs-10 calibration](../benchmark/CLL_CALIBRATION.md) for the gene- versus event-level error rates and the rationale for retaining moderated DM.

@@ -38,58 +38,24 @@ public final class ShortReadCanonicalAdapter {
             List<ShortReadIpa.SiteResult> ipaSites
     ) throws IOException {
 
-        Map<String, ShortReadDifferential.GroupResult> tutrById =
-                new LinkedHashMap<String, ShortReadDifferential.GroupResult>();
-
-        for (ShortReadDifferential.GroupResult group : tutrGroups) {
-            if (group != null && group.group != null) {
-                tutrById.put(group.group.id, group);
-            }
-        }
-
-        Map<String, ShortReadAle.GeneResult> aleByGene =
-                new LinkedHashMap<String, ShortReadAle.GeneResult>();
-
-        for (ShortReadAle.GeneResult gene : aleGenes) {
-            if (gene != null && gene.group != null) {
-                aleByGene.put(gene.group.geneId, gene);
-            }
-        }
-
-        Map<String, List<ShortReadIpa.SiteResult>> ipaByGene =
-                new LinkedHashMap<String, List<ShortReadIpa.SiteResult>>();
-
-        for (ShortReadIpa.SiteResult site : ipaSites) {
-            if (site == null || site.group == null) {
-                continue;
-            }
-
-            List<ShortReadIpa.SiteResult> values =
-                    ipaByGene.get(site.group.geneId);
-
-            if (values == null) {
-                values = new ArrayList<ShortReadIpa.SiteResult>();
-                ipaByGene.put(site.group.geneId, values);
-            }
-
-            values.add(site);
-        }
-
         Map<String, GeneEvidence> evidenceByGene = new LinkedHashMap<String, GeneEvidence>();
         for (ShortReadDifferential.GroupResult g : tutrGroups) {
             if (g == null || g.group == null) continue;
             collect(evidenceByGene, g.group.geneId, "TUTR:" + g.group.id,
-                    g.eventMethod, g.eventPvalue, g.apd);
+                    g.eventMethod, g.eventPvalue, g.apd,
+                    "TUTR", g.apaChange, g.eventFdr, g.apaDirection);
         }
         for (ShortReadAle.GeneResult g : aleGenes) {
             if (g == null || g.group == null) continue;
             collect(evidenceByGene, g.group.geneId, "ALE:" + g.group.geneId,
-                    g.eventMethod, g.eventPvalue, g.switchIndex);
+                    g.eventMethod, g.eventPvalue, g.switchIndex,
+                    "ALE", g.aleChange, g.eventFdr, g.aleDirection);
         }
         for (ShortReadIpa.SiteResult g : ipaSites) {
             if (g == null || g.group == null) continue;
             collect(evidenceByGene, g.group.geneId, "IPA:" + g.group.id,
-                    g.method, g.p, Math.abs(g.delta));
+                    g.method, g.p, Math.abs(g.delta),
+                    "IPA", g.significant, g.q, g.direction);
         }
 
         double[] geneP = new double[results.size()];
@@ -107,7 +73,9 @@ public final class ShortReadCanonicalAdapter {
         for (ShortReadIntegratedApa.Result result : results) {
 
             ArchitectureCatalog.Entry a = result.architecture;
-            String primary = primaryMechanism(result);
+            GeneEvidence e = evidenceByGene.get(a.geneId);
+            boolean tested = e != null && e.tested > 0;
+            SupportedEvent primary = tested ? e.primary : null;
 
             Map<String, String> row =
                     new LinkedHashMap<String, String>();
@@ -122,15 +90,14 @@ public final class ShortReadCanonicalAdapter {
             row.put("biotype", a.biotype);
 
             row.put("apa_architecture", a.architectureClass);
-            row.put("apa_change", result.apaChange ? "yes" : "no");
-            row.put("apa_direction", userDirection(result.apaDirection));
-            row.put("changed_mechanisms", result.changedMechanisms);
-            row.put("primary_mechanism", primary);
-
-            GeneEvidence e = evidenceByGene.get(a.geneId);
-            boolean tested = e != null && e.tested > 0;
+            // Native effect+event-FDR support determines the compact biological call.
+            // The independently adjusted gene omnibus remains a gene-level statistic.
+            row.put("apa_change", primary != null ? "yes" : "no");
+            row.put("apa_direction", tested ? e.supportedDirection() : "not_applicable");
+            row.put("changed_mechanisms", primary != null ? e.changedMechanisms() : "none");
+            row.put("primary_mechanism", primary != null ? primary.mechanism : "none");
             row.put("number_sites", Integer.toString(a.annotatedPas));
-            row.put("effect_size", tested ? fmt(e.effect) : "NA");
+            row.put("effect_size", tested ? fmt(primary != null ? primary.effect : e.effect) : "NA");
             row.put("pvalue", tested ? fmt(geneP[geneIndex]) : "NA");
             row.put("fdr", tested ? fmt(geneQ[geneIndex]) : "NA");
             diagnostics.add(a.geneId + "\t" + (e == null ? 0 : e.planned)
@@ -152,20 +119,75 @@ public final class ShortReadCanonicalAdapter {
                 diagnostics, StandardCharsets.UTF_8);
     }
 
+    private static final class SupportedEvent {
+        final String id;
+        final String mechanism;
+        final String direction;
+        final double effect;
+        final double p;
+        final double q;
+
+        SupportedEvent(String id, String mechanism, String direction,
+                       double effect, double p, double q) {
+            this.id = id;
+            this.mechanism = mechanism;
+            this.direction = userDirection(direction);
+            this.effect = effect;
+            this.p = p;
+            this.q = q;
+        }
+
+        boolean precedes(SupportedEvent other) {
+            int byQ = Double.compare(q, other.q);
+            if (byQ != 0) return byQ < 0;
+            int byP = Double.compare(p, other.p);
+            return byP != 0 ? byP < 0 : id.compareTo(other.id) < 0;
+        }
+    }
+
     private static final class GeneEvidence {
         int planned;
         int tested;
         double minP = Double.POSITIVE_INFINITY;
         double effect = Double.NaN;
         String event = "NA";
+        // Omnibus diagnostics deliberately retain the lowest-p event, independent
+        // of the compact biological classification.
         double pvalue() { return Math.min(1.0, planned * minP); }
+
+        SupportedEvent primary;
+        final Set<String> mechanisms = new LinkedHashSet<String>();
+        final Set<String> directions = new LinkedHashSet<String>();
+
+        void addSupported(SupportedEvent candidate) {
+            mechanisms.add(candidate.mechanism);
+            directions.add(candidate.direction);
+            if (primary == null || candidate.precedes(primary)) primary = candidate;
+        }
+
+        String changedMechanisms() {
+            List<String> ordered = new ArrayList<String>();
+            for (String mechanism : new String[]{"IPA", "ALE", "TUTR"}) {
+                if (mechanisms.contains(mechanism)) ordered.add(mechanism);
+            }
+            return ordered.isEmpty() ? "none" : String.join("+", ordered);
+        }
+
+        String supportedDirection() {
+            if (primary == null) return "stable";
+            // Multiple supported mechanisms, or conflicting supported events
+            // within one mechanism, are complex; unsupported events cannot alter it.
+            return mechanisms.size() > 1 || directions.size() > 1
+                    ? "complex" : primary.direction;
+        }
     }
 
     private static void collect(Map<String, GeneEvidence> all, String geneId,
-            String eventId, String method, double p, double effect) {
+            String eventId, String method, double p, double effect,
+            String mechanism, boolean supported, double q, String direction) {
         GeneEvidence e = all.computeIfAbsent(geneId, key -> new GeneEvidence());
         e.planned++;
-        if (!"moderated-DM-LRT".equals(method) || !Double.isFinite(p)
+        if ((!"moderated-DM-LRT".equals(method) && !"QL-DM-F-experimental".equals(method)) || !Double.isFinite(p)
                 || p < 0.0 || p > 1.0) return;
         e.tested++;
         if (p < e.minP || (p == e.minP && eventId.compareTo(e.event) < 0)) {
@@ -173,201 +195,12 @@ public final class ShortReadCanonicalAdapter {
             e.effect = effect;
             e.event = eventId;
         }
-    }
-
-    private static String primaryMechanism(
-            ShortReadIntegratedApa.Result result
-    ) {
-        if (!result.apaChange
-                || result.changedMechanisms == null
-                || result.changedMechanisms.trim().isEmpty()
-                || "none".equals(result.changedMechanisms)) {
-            return "none";
+        // The native flags already enforce each mechanism's configured effect and
+        // event-family FDR thresholds; do not apply a new test or alter any p/q.
+        if (supported && Double.isFinite(q) && q >= 0.0 && q <= 1.0
+                && Double.isFinite(effect)) {
+            e.addSupported(new SupportedEvent(eventId, mechanism, direction, effect, p, q));
         }
-
-        String[] mechanisms =
-                result.changedMechanisms.split("\\+");
-
-        String best = mechanisms[0];
-
-        for (int i = 1; i < mechanisms.length; i++) {
-            String candidate = mechanisms[i];
-
-            int fdrComparison = compareFinite(
-                    mechanismFdr(result, candidate),
-                    mechanismFdr(result, best)
-            );
-
-            if (fdrComparison < 0) {
-                best = candidate;
-                continue;
-            }
-
-            if (fdrComparison == 0) {
-                int pComparison = compareFinite(
-                        mechanismPvalue(result, candidate),
-                        mechanismPvalue(result, best)
-                );
-
-                if (pComparison < 0) {
-                    best = candidate;
-                }
-            }
-        }
-
-        return best;
-    }
-
-    private static String numberSites(
-            ShortReadIntegratedApa.Result result,
-            String mechanism,
-            Map<String, ShortReadDifferential.GroupResult> tutrById,
-            Map<String, ShortReadAle.GeneResult> aleByGene,
-            Map<String, List<ShortReadIpa.SiteResult>> ipaByGene
-    ) {
-
-        if ("TUTR".equals(mechanism)) {
-            ShortReadDifferential.GroupResult group =
-                    tutrById.get(result.tutrRepresentativeGroup);
-
-            if (group == null
-                    || group.group == null
-                    || group.group.sites == null
-                    || group.group.sites.isEmpty()) {
-                return "NA";
-            }
-
-            return Integer.toString(group.group.sites.size());
-        }
-
-        if ("ALE".equals(mechanism)) {
-            ShortReadAle.GeneResult gene =
-                    aleByGene.get(result.architecture.geneId);
-
-            if (gene == null
-                    || gene.group == null
-                    || gene.group.branches == null) {
-                return "NA";
-            }
-
-            Set<Integer> positions =
-                    new LinkedHashSet<Integer>();
-
-            for (ShortReadAle.Branch branch : gene.group.branches) {
-                if (branch.annotatedPas0 != null) {
-                    positions.addAll(branch.annotatedPas0);
-                }
-            }
-
-            return positions.isEmpty()
-                    ? "NA"
-                    : Integer.toString(positions.size());
-        }
-
-        if ("IPA".equals(mechanism)) {
-            List<ShortReadIpa.SiteResult> sites =
-                    ipaByGene.get(result.architecture.geneId);
-
-            if (sites == null || sites.isEmpty()) {
-                return "NA";
-            }
-
-            Set<Integer> positions =
-                    new LinkedHashSet<Integer>();
-
-            for (ShortReadIpa.SiteResult site : sites) {
-                if (site.group.annotatedPas0 != null) {
-                    positions.addAll(site.group.annotatedPas0);
-                }
-            }
-
-            return positions.isEmpty()
-                    ? "NA"
-                    : Integer.toString(positions.size());
-        }
-
-        return "NA";
-    }
-
-    private static double mechanismEffect(
-            ShortReadIntegratedApa.Result result,
-            String mechanism
-    ) {
-        if ("TUTR".equals(mechanism)) {
-            return result.tutrShiftMagnitude;
-        }
-
-        if ("ALE".equals(mechanism)) {
-            return result.aleSwitchIndex;
-        }
-
-        if ("IPA".equals(mechanism)) {
-            return Double.isFinite(result.ipaDeltaUsage)
-                    ? Math.abs(result.ipaDeltaUsage)
-                    : Double.NaN;
-        }
-
-        return Double.NaN;
-    }
-
-    private static double mechanismPvalue(
-            ShortReadIntegratedApa.Result result,
-            String mechanism
-    ) {
-        if ("TUTR".equals(mechanism)) {
-            return result.tutrMinPvalue;
-        }
-
-        if ("ALE".equals(mechanism)) {
-            return result.aleMinPvalue;
-        }
-
-        if ("IPA".equals(mechanism)) {
-            return result.ipaMinPvalue;
-        }
-
-        return Double.NaN;
-    }
-
-    private static double mechanismFdr(
-            ShortReadIntegratedApa.Result result,
-            String mechanism
-    ) {
-        if ("TUTR".equals(mechanism)) {
-            return result.tutrMinFdr;
-        }
-
-        if ("ALE".equals(mechanism)) {
-            return result.aleMinFdr;
-        }
-
-        if ("IPA".equals(mechanism)) {
-            return result.ipaMinFdr;
-        }
-
-        return Double.NaN;
-    }
-
-    private static int compareFinite(
-            double left,
-            double right
-    ) {
-        boolean leftFinite = Double.isFinite(left);
-        boolean rightFinite = Double.isFinite(right);
-
-        if (leftFinite && rightFinite) {
-            return Double.compare(left, right);
-        }
-
-        if (leftFinite) {
-            return -1;
-        }
-
-        if (rightFinite) {
-            return 1;
-        }
-
-        return 0;
     }
 
     private static String userDirection(String direction) {

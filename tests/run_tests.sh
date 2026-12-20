@@ -509,8 +509,8 @@ grep -q 'OBSERVED_' tests/out_sc_compare/all_results.tsv
 grep -q 'apa_architecture' tests/out_sc_compare/all_results.with_architecture.tsv
 grep -q $'\tapd\tusage_jsd\t' tests/out_sc_compare/apaura_usage.tsv
 grep -q $'\tcontrol_pau\ttreated_pau\tdelta_pau' tests/out_sc_compare/apaura_site_usage.tsv
-assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tlengthening\tlengthening\tstable\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
-assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tshortening\tshortening\tstable\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
+assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tlengthening\tlengthening\tobserved_lengthening\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
+assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tshortening\tshortening\tobserved_shortening\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
 
 # RBP motif-enrichment regression test
 python3 tests/make_rbp_synthetic.py
@@ -533,6 +533,14 @@ if [[ -n "${APAURA_NATIVE_EXECUTABLE:-}" ]]; then
   python3 tests/validation/check_ql_modes.py "$APAURA_NATIVE_EXECUTABLE"
 else
   python3 tests/validation/check_ql_modes.py java -jar target/APAURA.jar
+fi
+
+# Experimental extension: real aligned-fragment/UMI fixtures; one small smoke batch.
+rm -rf tests/out_ql_extensions_smoke
+if [[ -n "${APAURA_NATIVE_EXECUTABLE:-}" ]]; then
+  python3 tests/validation/check_ql_extensions.py --out tests/out_ql_extensions_smoke --genes 60 --batches 1 --designs 2 --scenarios equal -- "$APAURA_NATIVE_EXECUTABLE"
+else
+  python3 tests/validation/check_ql_extensions.py --out tests/out_ql_extensions_smoke --genes 60 --batches 1 --designs 2 --scenarios equal -- java -jar target/APAURA.jar
 fi
 
 echo 'All APAURA v1.0.0 synthetic tests passed.'

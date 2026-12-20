@@ -483,6 +483,25 @@ public final class ShortReadAle {
             double fdr,
             double wpiThreshold
     ) {
+        return differential(samples, bySample, control, caseCondition, minSampleEvidence,
+                minInformativeReplicates, minBranchDelta, minSwitch, fdr, wpiThreshold, false);
+    }
+
+    public static Results differential(
+            List<Sample> samples,
+            Map<String, List<Quantification>> bySample,
+            String control,
+            String caseCondition,
+            int minSampleEvidence,
+            int minInformativeReplicates,
+            double minBranchDelta,
+            double minSwitch,
+            double fdr,
+            double wpiThreshold,
+            boolean quasi
+    ) {
+        if (quasi && minInformativeReplicates < 2)
+            throw new IllegalArgumentException("QL-DM requires at least two informative replicates per condition");
         if (minInformativeReplicates < 1) {
             throw new IllegalArgumentException("minInformativeReplicates must be >= 1");
         }
@@ -544,7 +563,8 @@ public final class ShortReadAle {
                 control,
                 caseCondition,
                 minSampleEvidence,
-                results.genes
+                results.genes,
+                quasi
         );
         applyGeneFdr(results.genes);
         classifyGenes(results.genes, minSwitch, fdr, wpiThreshold);
@@ -808,7 +828,8 @@ public final class ShortReadAle {
             String control,
             String caseCondition,
             int minSampleEvidence,
-            List<GeneResult> genes
+            List<GeneResult> genes,
+            boolean quasi
     ) {
         List<ModeratedDirichletMultinomial.Event> events =
                 new ArrayList<ModeratedDirichletMultinomial.Event>();
@@ -817,6 +838,15 @@ public final class ShortReadAle {
 
         for (int groupIndex = 0; groupIndex < genes.size(); groupIndex++) {
             GeneResult result = genes.get(groupIndex);
+            if (quasi && (result.controlInformativeReplicates < 2 || result.caseInformativeReplicates < 2)) {
+                result.eventPvalue = Double.NaN;
+                result.eventFdr = Double.NaN;
+                result.minPvalue = Double.NaN;
+                result.minFdr = Double.NaN;
+                result.eventMethod = "QL-DM-F-ineligible-replication";
+                if ("ok".equals(result.status)) result.status = "insufficient_replicate_support";
+                continue;
+            }
             if (!"ok".equals(result.status)) continue;
 
             boolean unreplicated = result.controlTotalReplicates == 1
@@ -851,7 +881,7 @@ public final class ShortReadAle {
             result.eventFdr = Double.NaN;
             result.minPvalue = Double.NaN;
             result.minFdr = Double.NaN;
-            result.eventMethod = "moderated-DM-LRT";
+            result.eventMethod = quasi ? "QL-DM-F-experimental" : "moderated-DM-LRT";
 
             events.add(new ModeratedDirichletMultinomial.Event(
                     result.group.id,
@@ -859,6 +889,25 @@ public final class ShortReadAle {
                     groupLabels
             ));
             byId.put(result.group.id, result);
+        }
+
+        if (quasi) {
+            org.apaura.stats.QuasiDirichletMultinomial.BatchResult batch =
+                    org.apaura.stats.QuasiDirichletMultinomial.test(events,
+                            org.apaura.stats.QuasiDirichletMultinomial.Working.COMMON);
+            for (org.apaura.stats.QuasiDirichletMultinomial.Result dm : batch.results) {
+                GeneResult result = byId.get(dm.id);
+                if (result == null) continue;
+                if (dm.converged && Double.isFinite(dm.pvalue)) {
+                    result.eventPvalue = dm.pvalue;
+                    result.minPvalue = dm.pvalue;
+                    result.eventPrecision = dm.precision;
+                } else {
+                    result.status = "dm_fit_failed";
+                    result.eventMethod = "QL-DM-F-failed";
+                }
+            }
+            return;
         }
 
         ModeratedDirichletMultinomial.BatchResult batch =

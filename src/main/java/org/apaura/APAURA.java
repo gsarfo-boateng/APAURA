@@ -180,7 +180,7 @@ public final class APAURA {
                 return;
             case "short-read": case "run-short":
                 args.validate(command,
-                        "case control fdr gtf ipa-window library min-ale-switch min-delta-pau min-informative-replicates min-ipa-delta min-mapq min-sample-evidence min-segment-length mode novel-cluster-distance novel-min-depth novel-min-drop novel-min-replicates novel-window out pas-merge-distance samples samtools terminal-anchor-tolerance wpi-threshold",
+                        "case control fdr gene-test gtf ipa-window library min-ale-switch min-delta-pau min-informative-replicates min-ipa-delta min-mapq min-sample-evidence min-segment-length mode novel-cluster-distance novel-min-depth novel-min-drop novel-min-replicates novel-window out pas-merge-distance samples samtools terminal-anchor-tolerance wpi-threshold",
                         "keep-duplicates no-ipa novel-tutr-pas write-diagnostics write-per-sample");
                 return;
             case "rbp-enrich":
@@ -335,6 +335,14 @@ public final class APAURA {
             );
         }
 
+        String eventTest = args.get("gene-test", "moderated-dm");
+        if (!"moderated-dm".equals(eventTest) && !"ql-dm".equals(eventTest))
+            throw new IllegalArgumentException("short-read --gene-test must be moderated-dm or ql-dm");
+        boolean quasi = "ql-dm".equals(eventTest);
+        int minInformative = args.getInt("min-informative-replicates", quasi ? 2 : 3);
+        if (quasi && minInformative < 2)
+            throw new IllegalArgumentException("QL-DM requires at least two informative replicates per condition");
+        if (quasi) System.err.println("[APAURA] WARNING: experimental QL-DM on coverage-derived event evidence; not validated for formal FDR control (especially small or unequal-variability designs).");
         ShortReadPipeline.setSamtoolsExecutable(args.get("samtools", "samtools"));
         ShortReadPipeline.run(
                 args.require("samples"),
@@ -351,7 +359,7 @@ public final class APAURA {
                 !args.flag("no-ipa"),
                 args.getInt("min-segment-length", 30),
                 args.getInt("min-sample-evidence", 10),
-                args.getInt("min-informative-replicates", 3),
+                minInformative,
                 args.flag("write-per-sample"),
                 args.flag("write-diagnostics"),
                 args.getDouble("min-delta-pau", 0.10),
@@ -364,7 +372,8 @@ public final class APAURA {
                 args.getDouble("novel-min-depth", 10.0),
                 args.getDouble("novel-min-drop", 0.50),
                 args.getInt("novel-min-replicates", 2),
-                args.getInt("novel-cluster-distance", 24)
+                args.getInt("novel-cluster-distance", 24),
+                quasi
         );
     }
 
@@ -634,6 +643,7 @@ public final class APAURA {
                 "  --wpi-threshold FLOAT        APAURA direction threshold [--min-delta]",
                 "  --fdr FLOAT                  [0.05]",
                 "  --distribution-permutations INT [9999]",
+                "  --gene-test js-permutation|ql-dm [js-permutation; ql-dm experimental]",
                 "  --min-interaction FLOAT      [0.10]",
                 "  --no-interactions",
                 "",
@@ -826,7 +836,8 @@ public final class APAURA {
                 "  --pas-merge-distance INT  merge nearby annotated PAS [24]",
                 "  --min-segment-length INT  minimum coverage segment length [30]",
                 "  --min-sample-evidence INT minimum sample evidence [10]",
-                "  --min-informative-replicates INT  informative biological replicates required per condition [3]",
+                "  --gene-test moderated-dm|ql-dm  native event test [moderated-dm; both provisional]",
+                "  --min-informative-replicates INT  informative biological replicates required per condition [3; ql-dm: 2]",
                 "  --write-per-sample        write per-sample usage tables under details/",
                 "  --write-diagnostics       write developer/full-detail tables under details/",
                 "  --min-delta-pau FLOAT     PAS/branch usage effect threshold [0.10]",

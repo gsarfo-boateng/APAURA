@@ -4,6 +4,8 @@
 
 ### First formal release
 
+- Include opt-in short-read event and single-cell pseudobulk QL-DM without changing their respective moderated DM and JS permutation defaults. Clarify single-cell support labels and compact short-read summary semantics without adding canonical columns. Archive the [CLL calibration](benchmark/CLL_CALIBRATION.md), including event-level limitations and the exact native statistical replay.
+
 - Freeze the validated bulk inference implementation at source checkpoint b0f1828. Update the version, citation and cross-platform distribution; no change to statistical kernels. QL-DM is provisional, especially at 2 vs 2 and under unequal dispersion.
 - Five native platforms and portable JAR; version/architecture checks, JVM and native integration tests, build provenance, checksums, GPL notices and draft publication after successful builds.
 

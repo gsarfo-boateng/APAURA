@@ -20,3 +20,14 @@
 - Single-cell hybrid/de novo PAS discovery, sparse count inference and platform-independent scaling.
 - Regulatory interpretation: expanded motif/miRNA, splicing and protein-consequence analysis as separately validated features.
 - Full Maven build after every source change, integration/regression checks, explicit version and artifact identities, and archived reproducibility metadata for every release.
+
+**Optional methods in v1.0.0.** Opt-in
+short-read event QL-DM and single-cell sample-pseudobulk QL-DM are nominal,
+experimental tests. They require independent biological replicates and
+similar within-condition variability for the working approximation; a
+limited simulation screen does not establish FDR control. Single-cell JS
+permutation and short-read moderated DM remain the defaults. Do not treat
+observed shifts or absence of significant calls as evidence of equivalence.
+See the [extension design and screen](../docs/STATISTICAL_REVIEW_CANDIDATE.md#optional-short-read-and-single-cell-ql-dm-methods).
+
+**Final short-read calibration (20 December 2026).** The [CLL 10-vs-10 semi-synthetic study](CLL_CALIBRATION.md) reproduced all native gene/event statistics and found mean gene FDP of 3.01–3.15% for moderated DM versus 7.12–8.11% for short-read QL-DM. ALE/TUTR event FDP remained above 5% for both methods; short-read QL-DM also exceeded 20% for IPA. Retain moderated DM as default and QL-DM as an optional provisional test. This conditional evidence-resampling experiment does not establish universal calibration or ground truth in the observed cohort.

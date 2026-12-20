@@ -63,7 +63,8 @@ public final class ShortReadPipeline {
             double novelPasMinDepth,
             double novelPasMinDrop,
             int novelPasMinReplicates,
-            int novelPasClusterDistance
+            int novelPasClusterDistance,
+            boolean quasi
     ) throws Exception {
         System.err.println("[APAURA] WARNING: short-read statistical inference is provisional; coverage-derived"
                 + " pseudo-count sampling and component calibration are not established. Use p-values/FDR"
@@ -279,7 +280,8 @@ public final class ShortReadPipeline {
                 minInformativeReplicates,
                 minDeltaPau,
                 fdr,
-                wpiThreshold
+                wpiThreshold,
+                quasi
         );
         writeSiteDiffCompact(
                 new File(outputDirectory, "apa_sites.tsv"),
@@ -306,7 +308,8 @@ public final class ShortReadPipeline {
                 minDeltaPau,
                 minAleSwitch,
                 fdr,
-                wpiThreshold
+                wpiThreshold,
+                quasi
         );
         if (writeDiagnostics) {
             ShortReadAle.writeBranches(
@@ -337,7 +340,8 @@ public final class ShortReadPipeline {
                     minSampleEvidence,
                     minInformativeReplicates,
                     minIpaDelta,
-                    fdr
+                    fdr,
+                    quasi
             );
             if (writeDiagnostics) {
                 ShortReadIpa.writeSites(
@@ -401,12 +405,15 @@ public final class ShortReadPipeline {
         summaryInfo.put("fdr_threshold", Double.toString(fdr));
         summaryInfo.put("min_delta_pau", Double.toString(minDeltaPau));
         summaryInfo.put("gene_test", "Bonferroni minimum replicated native event p-value; BH over emitted genes");
-        summaryInfo.put("gene_test_eligibility", "finite moderated-DM-LRT native event p-values only; all planned events in within-gene factor; unavailable genes contribute p=1 to BH and export NA");
+        summaryInfo.put("event_test", quasi ? "QL-DM-F-experimental" : "moderated-DM-LRT");
+        summaryInfo.put("gene_test_eligibility", "finite " + (quasi ? "QL-DM-F-experimental" : "moderated-DM-LRT") + " native event p-values only; all planned events in within-gene factor; unavailable genes contribute p=1 to BH and export NA");
         summaryInfo.put("statistical_validation", "PROVISIONAL: coverage-derived pseudo-count sampling model and component calibration not established");
         summaryInfo.put("gene_statistical_scope", "omnibus any native APA event; depends on component test calibration; not a whole-gene PAS composition test");
         summaryInfo.put("apa_summary_number_sites", "annotation catalog PAS count");
-        summaryInfo.put("apa_summary_effect_size", "effect of lowest raw-p eligible event; not overall gene APD; event identity in details/gene_statistics.tsv");
-        summaryInfo.put("changed_mechanisms_semantics", "legacy native mechanism calls; independent of omnibus gene summary");
+        summaryInfo.put("apa_summary_effect_size", "effect of primary supported native event (lowest event FDR, then raw p, then event ID); if none, lowest raw-p eligible event; not overall gene APD");
+        summaryInfo.put("apa_summary_direction", "supported replicated native events only; multiple mechanisms or conflicting directions are complex; stable means no supported event; not_applicable means no eligible replicated event");
+        summaryInfo.put("gene_statistics_representative_event", "lowest raw-p event for gene omnibus; may differ from the primary supported native event");
+        summaryInfo.put("changed_mechanisms_semantics", "replicated native events passing their configured effect and event-family FDR thresholds; independent of omnibus gene FDR");
         summaryInfo.put("event_statistical_scope", "native event inference; family-specific corrections");
         summaryInfo.put("site_statistical_scope", "native site or feature tests where available");
         summaryInfo.put("missing_statistics", "NA if no eligible replicate-aware gene evidence");
@@ -958,7 +965,7 @@ public final class ShortReadPipeline {
                                 + fmt(result.minFdr, "%.10g") + "\t"
                                 + result.observedDirection + "\t"
                                 + result.apaDirection + "\t"
-                                + "min_of_PAS_tests\t"
+                                + result.eventMethod + "\t"
                                 + result.status
                 );
             }
@@ -988,7 +995,7 @@ public final class ShortReadPipeline {
                                 + fmt(result.minFdr, "%.10g") + "\t"
                                 + result.observedDirection + "\t"
                                 + result.aleDirection + "\t"
-                                + "min_of_ALE_branch_tests\t"
+                                + result.eventMethod + "\t"
                                 + result.status
                 );
             }

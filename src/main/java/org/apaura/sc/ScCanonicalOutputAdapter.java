@@ -344,10 +344,14 @@ final class ScCanonicalOutputAdapter {
                 "effect_size",
                 "APD_total_variation_distance_from_existing_apaura_usage"
         );
-        info.put("statistical_validation", "PROVISIONAL: exchangeability required; interaction/context tests remain uncalibrated");
+        String geneTest = arg(args, "--gene-test", "js-permutation");
+        info.put("gene_test", geneTest);
+        info.put("statistical_validation", "PROVISIONAL: " + ("ql-dm".equals(geneTest)
+                ? "sample-pseudobulk QL-DM calibration not established; nominal model-based p-values; "
+                : "exchangeability required; ") + "interaction/context tests remain uncalibrated");
         info.put(
                 "canonical_pvalue_fdr",
-                "all eligible genes: replicated SAMPLE_LABEL_PERMUTATION_JS with BH within group; "
+                 "all eligible genes: replicated " + ("ql-dm".equals(geneTest) ? io.sc3utr.analysis.ComparisonEngine.QL_TEST : "SAMPLE_LABEL_PERMUTATION_JS") + " with BH within group; "
                         + "Welch directional statistics are diagnostic only; "
                         + "TUTR and one-to-one ALE events use the corresponding gene test; otherwise NA; "
                         + "no minimum-q selection, no pooled fallback, no patient blocking"
@@ -464,7 +468,8 @@ final class ScCanonicalOutputAdapter {
 
     private static Evidence distributionEvidence(Table t, String[] row) {
         if (!"REPLICATED_DIFFERENTIAL".equals(t.get(row, "analysis_mode"))
-                || !"SAMPLE_LABEL_PERMUTATION_JS".equals(t.get(row, "distribution_test"))) {
+                || (!"SAMPLE_LABEL_PERMUTATION_JS".equals(t.get(row, "distribution_test"))
+                && !io.sc3utr.analysis.ComparisonEngine.QL_TEST.equals(t.get(row, "distribution_test")))) {
             return Evidence.na();
         }
         return Evidence.of(t.get(row, "distribution_pvalue"), t.get(row, "distribution_qvalue"));

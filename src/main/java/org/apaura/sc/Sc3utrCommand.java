@@ -43,6 +43,9 @@ public final class Sc3utrCommand {
 
     public static void runCore(String[] args) throws Exception {
         boolean source = sourceBackend();
+        if (!source && Arrays.asList(args).contains("--gene-test")) {
+            throw new IllegalArgumentException("--gene-test requires APAURA_SC_BACKEND=source");
+        }
         if (!source && Arrays.asList(args).contains("--umi-conflict-policy")) {
             throw new IllegalArgumentException("--umi-conflict-policy requires APAURA_SC_BACKEND=source");
         }

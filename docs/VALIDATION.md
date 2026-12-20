@@ -258,3 +258,7 @@ BUILD SUCCESS
 ```
 
 The synthetic internal-priming and UMI cases intentionally document current boundaries: the candidate internal-priming PAS remains present until FASTA-based filtering is implemented, and protocol-specific UMI-aware deduplication remains deferred.
+
+## Final v1.0.0 supplemental validation
+
+The full Maven, synthetic integration and statistical closure suites and the short-read compact-summary regression passed in the validated local worktree. The [CLL calibration](../benchmark/CLL_CALIBRATION.md) exactly replayed native statistics for both short-read methods and measured conditional simulation error rates. The gene-level results favor moderated DM in this setting; individual events remain provisional. Single-cell QL-DM is opt-in and not generally calibrated. Release-platform testing is documented in commit-specific build information; Windows native tests are not the full samtools-dependent suite.

@@ -175,8 +175,9 @@ final class ScApaUsageHarmonizer {
 
                 boolean replicated =
                         "REPLICATED_DIFFERENTIAL".equals(analysisMode);
+                boolean quasi = io.sc3utr.analysis.ComparisonEngine.QL_TEST.equals(distributionTest);
                 boolean formalSupport = replicated
-                        && "SAMPLE_LABEL_PERMUTATION_JS".equals(distributionTest)
+                        && ("SAMPLE_LABEL_PERMUTATION_JS".equals(distributionTest) || quasi)
                         && finiteAtMost(distributionQ, fdr);
                 boolean observedChange = Double.isFinite(summary.apd)
                         && summary.apd >= minTvd;
@@ -203,13 +204,14 @@ final class ScApaUsageHarmonizer {
                     evidenceStatus="limited_permutation_resolution";
                 else if (replicated && "SAMPLE_LABEL_PERMUTATION_JS_INELIGIBLE_COVERAGE".equals(distributionTest))
                     evidenceStatus="label_sensitive_coverage";
+                else if (replicated && quasi)
+                    evidenceStatus = formalSupport ? "provisional_ql_support" : "provisional_ql_not_significant";
                 else if (replicated && !"SAMPLE_LABEL_PERMUTATION_JS".equals(distributionTest))
                     evidenceStatus="no_eligible_distribution_test";
-                String apaClassification = classification(
-                        apaChange,
-                        apaDirection,
-                        false
-                );
+                String apaClassification = apaChange ? classification(true, apaDirection, false)
+                        : ("low_coverage".equals(evidenceStatus) ? "low_coverage"
+                        : observedChange ? classification(true, observedDirection, true)
+                        : "no_major_observed_shift");
                 String observedClassification = classification(
                         observedChange,
                         observedDirection,
@@ -882,7 +884,7 @@ final class ScApaUsageHarmonizer {
             boolean observed
     ) {
         if (!changed) {
-            return observed ? "no_major_observed_shift" : "stable";
+            return "no_major_observed_shift";
         }
         String prefix = observed ? "observed_" : "";
         if ("lengthening".equals(direction)) {

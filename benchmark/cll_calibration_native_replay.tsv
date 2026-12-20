@@ -1,0 +1,5 @@
+model	scope	records	tested	called	mismatches
+moderated-dm	event	100341	42137	1132	0
+moderated-dm	gene	30268	11611	336	0
+ql-dm	event	100341	42137	1774	0
+ql-dm	gene	30268	11611	495	0

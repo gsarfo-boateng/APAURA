@@ -14,6 +14,9 @@ First formal APAURA release. Alternative Polyadenylation Architecture, Usage, an
 - QL-DM uses a shared working DM precision, empirical-Bayes quasi-dispersion moderation, an F reference distribution and BH gene-level adjustment. Default site/event p/FDR are NA; diagnostic and effect tables remain available. Single-cell inference uses sample-level JS permutation, not cells as independent replicates. Short-read coverage-derived statistics remain exploratory.
 - The December 2026 GSE275154 (3v3) and GSE158985 (2v2) comparisons reported 7,486 and 123 QL-DM q <= 0.05 genes, respectively, with unchanged retained PAS count matrices across the compared methods. DEXSeq concordance is supportive, not ground truth. See [benchmark limitations](https://github.com/gsarfo-boateng/APAURA/blob/v1.0.0/benchmark/LIMITATIONS.md) for evidence, low power at 2v2, unequal-dispersion FDR inflation and remaining scientific-validation boundaries. Passing software tests is not universal statistical calibration.
 
+- Short-read defaults to moderated DM and single-cell defaults to sample-label JS permutation; optional `--gene-test ql-dm` is available in both. Short-read gene-level calibration in the CLL 10-vs-10 semi-synthetic study gave mean FDP of 3.01–3.15% for moderated DM versus 7.12–8.11% for QL-DM; event-level calibration remains limited. See [the full report](https://github.com/gsarfo-boateng/APAURA/blob/v1.0.0/benchmark/CLL_CALIBRATION.md).
+- Compact short-read summaries keep the original 15 columns and select direction, mechanism and effect from consistent supported native events. Gene omnibus p/FDR are unchanged. Single-cell count-based pseudobulk support remains provisional; no cell-level pseudoreplication is used.
+
 ## Distribution
 
 - Native macOS ARM64 and x86-64, Linux ARM64 and x86-64, Windows x86-64, and a portable Java JAR.

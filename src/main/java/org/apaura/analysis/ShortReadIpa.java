@@ -724,6 +724,23 @@ public final class ShortReadIpa {
             double minDelta,
             double fdr
     ) {
+        return differential(samples, bySample, control, caseCondition, minSampleEvidence,
+                minInformativeReplicates, minDelta, fdr, false);
+    }
+
+    public static Results differential(
+            List<Sample> samples,
+            Map<String, List<Quantification>> bySample,
+            String control,
+            String caseCondition,
+            int minSampleEvidence,
+            int minInformativeReplicates,
+            double minDelta,
+            double fdr,
+            boolean quasi
+    ) {
+        if (quasi && minInformativeReplicates < 2)
+            throw new IllegalArgumentException("QL-DM requires at least two informative replicates per condition");
         Results results = new Results();
         if (samples.isEmpty()) return results;
         List<Quantification> first = bySample.get(samples.get(0).name);
@@ -738,7 +755,8 @@ public final class ShortReadIpa {
                 control,
                 caseCondition,
                 minSampleEvidence,
-                results.sites
+                results.sites,
+                quasi
         );
         applyFdr(results.sites);
         classify(results.sites, minDelta, fdr);
@@ -824,7 +842,8 @@ public final class ShortReadIpa {
             String control,
             String caseCondition,
             int minSampleEvidence,
-            List<SiteResult> sites
+            List<SiteResult> sites,
+            boolean quasi
     ) {
         List<ModeratedDirichletMultinomial.Event> events =
                 new ArrayList<ModeratedDirichletMultinomial.Event>();
@@ -833,6 +852,13 @@ public final class ShortReadIpa {
 
         for (int groupIndex = 0; groupIndex < sites.size(); groupIndex++) {
             SiteResult result = sites.get(groupIndex);
+            if (quasi && (result.controlInformativeReplicates < 2 || result.caseInformativeReplicates < 2)) {
+                result.p = Double.NaN;
+                result.q = Double.NaN;
+                result.method = "QL-DM-F-ineligible-replication";
+                if ("ok".equals(result.status)) result.status = "insufficient_replicate_support";
+                continue;
+            }
             if (!"ok".equals(result.status)) continue;
             if (!"moderated-DM-pending".equals(result.method)) continue;
 
@@ -865,7 +891,7 @@ public final class ShortReadIpa {
 
             result.p = Double.NaN;
             result.q = Double.NaN;
-            result.method = "moderated-DM-LRT";
+            result.method = quasi ? "QL-DM-F-experimental" : "moderated-DM-LRT";
 
             events.add(new ModeratedDirichletMultinomial.Event(
                     result.group.id,
@@ -873,6 +899,24 @@ public final class ShortReadIpa {
                     groupLabels
             ));
             byId.put(result.group.id, result);
+        }
+
+        if (quasi) {
+            org.apaura.stats.QuasiDirichletMultinomial.BatchResult batch =
+                    org.apaura.stats.QuasiDirichletMultinomial.test(events,
+                            org.apaura.stats.QuasiDirichletMultinomial.Working.COMMON);
+            for (org.apaura.stats.QuasiDirichletMultinomial.Result dm : batch.results) {
+                SiteResult result = byId.get(dm.id);
+                if (result == null) continue;
+                if (dm.converged && Double.isFinite(dm.pvalue)) {
+                    result.p = dm.pvalue;
+                    result.eventPrecision = dm.precision;
+                } else {
+                    result.status = "dm_fit_failed";
+                    result.method = "QL-DM-F-failed";
+                }
+            }
+            return;
         }
 
         ModeratedDirichletMultinomial.BatchResult batch =
