@@ -8,6 +8,8 @@
 - All permutation routes use Benjamini-Hochberg; single-cell Monte Carlo default raised to 9,999 draws.
 - `apa_change` in `details/apa.tsv` and `details/apa_architecture.tsv` follows the gene test in every route (gene FDR <= threshold and APD >= `--min-delta-pau`); site-derived mechanism calls stay in `changed_mechanisms`. With two or three replicates per condition the permutation gene tests cannot reach FDR 0.05, so no gene is called.
 - The `ModeratedDmBootstrap` validation kernel requires three replicates per condition unless validation code passes 2 explicitly; the head-to-head summary estimates realized FDR as the mean false-discovery proportion over batches, each method over its own testing family.
+- `run-3seq` defaults to biological-sample APD permutation, as `run-direct` and `run-isoquant` do; `--gene-test moderated-dm` is an explicit experimental option with a warning. A warning reports when the design's smallest exact p-value exceeds the FDR threshold.
+- Release builds add Windows x86-64 and a `BUILD_INFO.txt` in every archive; published as `v0.10.1-r3`.
 - `run-3seq --gene-test moderated-dm|dm-permutation` named explicitly (`ks` kept as a deprecated alias); chi-square(1) p-values share the log-space tail used for q-values.
 - `short-read --samtools FILE`; paired-end collation tests skip without samtools; release workflows install it; test runs no longer rewrite tracked example BAMs.
 - Repaired annotation interval lookup, PAS clustering, sample identity, IsoQuant input handling, BGZF integrity, paired-fragment counting, strand/protocol checks and CLI validation.
@@ -16,7 +18,7 @@
 - Added opt-in exchangeable DM-score reference with separate gene, PAS and conditional mechanism hypotheses and BH adjustment; asymptotic moderated DM/BB calibration and unequal-dispersion validity remain open.
 - Recovered source-backed single-cell implementation; reject failed alignment streams, non-primary alignments, conflicting gene tags and undefined molecular identifiers; preserve BD and 10x compatibility and legacy UMI counting by default.
 - Single-cell source engine is the JVM/native default; exact small-sample JS permutations and one primary testing family; Welch and interaction results diagnostic only.
-- Expanded regression tests, canonical documentation and build-only four-platform workflows. Historical release tag and binaries are unchanged; this candidate is published as `v0.10.1-r2`. Native plotting, cross-platform results, final biological benchmarks and scientific calibration remain open; recovered sc3UTR source licensing is resolved (sole author, GPL-3.0-only; see NOTICE.md).
+- Expanded regression tests, canonical documentation and build-only four-platform workflows. Historical release tag and binaries are unchanged; published as `v0.10.1-r2` and `v0.10.1-r3`. Native plotting, cross-platform results, final biological benchmarks and scientific calibration remain open; recovered sc3UTR source licensing is resolved (sole author, GPL-3.0-only; see NOTICE.md).
 
 See [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md).
 

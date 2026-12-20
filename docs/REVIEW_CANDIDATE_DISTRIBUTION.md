@@ -21,4 +21,4 @@ Build locally (GraalVM JDK 21, Maven, Python 3, samtools):
 bash scripts/package_review_candidate.sh /absolute/path/outside/checkout
 ```
 
-The existing public release is historical. Do not move `v0.10.1`, delete assets, or use `gh release upload --clobber`. A future stable release must have its own unambiguous identifier and documented scientific and licensing sign-off. `v0.10.1-r2` is a GitHub Release of this review candidate, with the same internal version and its own tag; the open gates above still apply to it.
+The existing public release is historical. Do not move `v0.10.1`, delete assets, or use `gh release upload --clobber`. A future stable release must have its own unambiguous identifier and documented scientific and licensing sign-off. `v0.10.1-r2` and `v0.10.1-r3` (current) are GitHub Releases of this review candidate, with the same internal version and its own tag; the open gates above still apply to it.

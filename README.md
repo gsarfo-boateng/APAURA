@@ -1,6 +1,6 @@
 # APAURA
 
-> **Development review candidate (0.10.1):** This branch includes audited changes beyond the historical GitHub release. The linked v0.10.1 download is the unchanged historical build. Build candidate packages from this exact commit; see the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). Statistical calibration, scientific validation and recovered-source licensing are still open.
+> **Current release: [v0.10.1-r3](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r3)** (internal version 0.10.1) with the independent-review repairs and replicate-aware APD permutation as the default bulk gene test. Earlier releases (v0.10.1, v0.10.1-r2) are kept unchanged for reproducibility. Statistical calibration and scientific validation remain open; see [limitations](benchmark/LIMITATIONS.md) and the [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md). sc3UTR licensing is resolved (GPL-3.0-only; see [NOTICE](NOTICE.md)).
 
 
 **Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis**
@@ -20,31 +20,28 @@ APAURA supports:
 - single-cell APA analysis;
 - RNA-binding-protein motif enrichment;
 - publication-oriented APA locus visualization.
-
 ```text
-                                               ___    ____   ___   _   _  ____    ___
-                                              / _ \  |  _ \ / _ \ | | | ||  _ \  / _ \
-                                             / /_\ \ | |_) / /_\ \| | | || |_) |/ /_\ \
-                                            /  _  _ \|  __/  _  _ | |_| ||  _ < |  _  |
-                                            \_/ \_/ /|_|   \_/ \_/ \___/ |_| \_\|_| |_|
+   ___    ____   ___   _   _  ____    ___
+  / _ \  |  _ \ / _ \ | | | ||  _ \  / _ \
+ / /_\ \ | |_) / /_\ \| | | || |_) |/ /_\ \
+/  _  _ \|  __/  _  _ | |_| ||  _ < |  _  |
+\_/ \_/ /|_|   \_/ \_/ \___/ |_| \_\|_| |_|
 
-                                            APAURA v0.10.1
-                                            Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
+Alternative Polyadenylation Architecture, Usage, and Regulatory Analysis
 
-                                            modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rbp-enrich | ends
+modes: run-3seq | run-direct | run-isoquant | short-read | sc | plot-region | rbp-enrich | ends
 ```
-
 ---
 
 ## Installation
 
-The historical APAURA v0.10.1 release is distributed as **precompiled native executables for macOS and Linux** and as a **portable Java JAR**. The review candidate is built separately; see the notice above.
+APAURA v0.10.1-r3 is distributed as **precompiled native executables for macOS, Linux and Windows** and as a **portable Java JAR**. Each archive contains `BUILD_INFO.txt` with the source commit, platform and build toolchain.
 
 For most users, the native executable is recommended because **a JVM is not required for native bulk and source-backed single-cell Java commands** (BAM/CRAM streaming and paired short-read processing require samtools; plot-region requires R and its packages). The explicit historical embedded single-cell backend is JVM-only.
 
 Download the appropriate file from:
 
-**[APAURA v0.10.1 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1)**
+**[APAURA v0.10.1-r3 GitHub Release](https://github.com/gsarfo-boateng/APAURA/releases/tag/v0.10.1-r3)**
 
 ### macOS Apple Silicon
 
@@ -53,13 +50,13 @@ For Apple Silicon Macs including M1, M2, M3, and M4:
 Download:
 
 ```text
-apaura-v0.10.1-macos-arm64.tar.gz
+apaura-v0.10.1-r3-macos-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-macos-arm64.tar.gz
+tar -xzf apaura-v0.10.1-r3-macos-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -97,13 +94,13 @@ Then run:
 Download:
 
 ```text
-apaura-v0.10.1-macos-x64.tar.gz
+apaura-v0.10.1-r3-macos-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-macos-x64.tar.gz
+tar -xzf apaura-v0.10.1-r3-macos-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -125,13 +122,13 @@ For standard Intel/AMD Linux systems:
 Download:
 
 ```text
-apaura-v0.10.1-linux-x64.tar.gz
+apaura-v0.10.1-r3-linux-x64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-linux-x64.tar.gz
+tar -xzf apaura-v0.10.1-r3-linux-x64.tar.gz
 ```
 
 Make APAURA executable:
@@ -151,13 +148,13 @@ Check the installation:
 Download:
 
 ```text
-apaura-v0.10.1-linux-arm64.tar.gz
+apaura-v0.10.1-r3-linux-arm64.tar.gz
 ```
 
 Extract:
 
 ```bash
-tar -xzf apaura-v0.10.1-linux-arm64.tar.gz
+tar -xzf apaura-v0.10.1-r3-linux-arm64.tar.gz
 ```
 
 Make APAURA executable:
@@ -171,6 +168,28 @@ Check the installation:
 ```bash
 ./apaura version
 ```
+
+### Windows x86-64
+
+Download:
+
+```text
+apaura-v0.10.1-r3-windows-x64.zip
+```
+
+Extract the archive (for example with File Explorer, or in PowerShell):
+
+```powershell
+Expand-Archive apaura-v0.10.1-r3-windows-x64.zip -DestinationPath apaura
+```
+
+Check the installation:
+
+```powershell
+.\apaura\apaura.exe version
+```
+
+Windows does not ship samtools, so BAM/CRAM input and paired-end short-read processing need a samtools build on your `PATH` (or `--samtools FILE`). `plot-region` needs R. Windows SmartScreen may warn that the executable is unsigned; choose "More info", then "Run anyway".
 
 ### Add APAURA to your PATH
 
@@ -227,13 +246,13 @@ Each release archive and JAR is accompanied by a `.sha256` file.
 On macOS:
 
 ```bash
-shasum -a 256 -c apaura-v0.10.1-macos-arm64.tar.gz.sha256
+shasum -a 256 -c apaura-v0.10.1-r3-macos-arm64.tar.gz.sha256
 ```
 
 On Linux:
 
 ```bash
-sha256sum -c apaura-v0.10.1-linux-x64.tar.gz.sha256
+sha256sum -c apaura-v0.10.1-r3-linux-x64.tar.gz.sha256
 ```
 
 ---
@@ -243,7 +262,7 @@ sha256sum -c apaura-v0.10.1-linux-x64.tar.gz.sha256
 APAURA is also distributed as:
 
 ```text
-APAURA-v0.10.1.jar
+APAURA-v0.10.1-r3.jar
 ```
 
 The portable JAR requires **Java 8 or newer**.
@@ -257,19 +276,19 @@ java -version
 Check APAURA:
 
 ```bash
-java -jar APAURA-v0.10.1.jar version
+java -jar APAURA-v0.10.1-r3.jar version
 ```
 
 Show help:
 
 ```bash
-java -jar APAURA-v0.10.1.jar --help
+java -jar APAURA-v0.10.1-r3.jar --help
 ```
 
 For example:
 
 ```bash
-java -jar APAURA-v0.10.1.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
+java -jar APAURA-v0.10.1-r3.jar run-3seq --samples samples.tsv --gtf annotation.gtf --protocol quantseq-rev --control control --case treated --out results
 ```
 
 The native executable and Java JAR expose the same APAURA command interface.

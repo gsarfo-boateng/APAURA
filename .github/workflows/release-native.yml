@@ -43,6 +43,16 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p release
           cp target/APAURA.jar "release/APAURA-v${VERSION}.jar"
+          {
+            echo "tool=APAURA"
+            echo "release=${GITHUB_REF_NAME}"
+            echo "commit=${GITHUB_SHA}"
+            echo "platform=portable-jar"
+            echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "runner=${RUNNER_OS} ${RUNNER_ARCH}"
+            java --version 2>&1 | head -1 | sed 's/^/java=/'
+            mvn --version 2>&1 | head -1 | sed 's/^/maven=/'
+          } > "release/APAURA-v${VERSION}.BUILD_INFO.txt"
           (
             cd release
             shasum -a 256 "APAURA-v${VERSION}.jar" \
@@ -76,6 +86,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             platform: linux
             arch: arm64
+          - runner: windows-2022
+            platform: windows
+            arch: x64
 
     runs-on: ${{ matrix.runner }}
 
@@ -96,6 +109,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential zlib1g-dev
 
+      - name: Set up MSVC for native-image
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Show build environment
         shell: bash
         run: |
@@ -112,27 +129,49 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -x target/apaura
-          ./target/apaura version
-          ./target/apaura --help >/dev/null
-          ./target/apaura run-3seq --help >/dev/null
-          ./target/apaura run-direct --help >/dev/null
-          ./target/apaura run-isoquant --help >/dev/null
-          ./target/apaura short-read --help >/dev/null
+          EXE=target/apaura
+          if [ "${RUNNER_OS}" = "Windows" ]; then EXE=target/apaura.exe; fi
+          test -f "$EXE"
+          "./$EXE" version
+          "./$EXE" --help >/dev/null
+          "./$EXE" run-3seq --help >/dev/null
+          "./$EXE" run-direct --help >/dev/null
+          "./$EXE" run-isoquant --help >/dev/null
+          "./$EXE" short-read --help >/dev/null
 
       - name: Package native executable
         shell: bash
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          ASSET="apaura-v${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz"
+          BASE="apaura-v${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}"
+          EXE=apaura
+          if [ "${RUNNER_OS}" = "Windows" ]; then EXE=apaura.exe; fi
 
           mkdir -p package
-          cp target/apaura package/apaura
-          chmod 755 package/apaura
+          cp "target/$EXE" "package/$EXE"
+          chmod 755 "package/$EXE"
+          {
+            echo "tool=APAURA"
+            echo "release=${GITHUB_REF_NAME}"
+            echo "commit=${GITHUB_SHA}"
+            echo "platform=${{ matrix.platform }}-${{ matrix.arch }}"
+            echo "runner=${{ matrix.runner }}"
+            echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            "./package/$EXE" version 2>&1 | head -1 | sed 's/^/apaura_version=/'
+            native-image --version 2>&1 | head -1 | sed 's/^/native_image=/'
+            uname -sm 2>/dev/null | sed 's/^/build_os=/' || true
+          } > package/BUILD_INFO.txt
 
-          tar -czf "$ASSET" -C package apaura
-          shasum -a 256 "$ASSET" > "${ASSET}.sha256"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            ASSET="${BASE}.zip"
+            (cd package && 7z a -tzip "../$ASSET" "$EXE" BUILD_INFO.txt >/dev/null)
+            sha256sum "$ASSET" > "${ASSET}.sha256"
+          else
+            ASSET="${BASE}.tar.gz"
+            tar -czf "$ASSET" -C package "$EXE" BUILD_INFO.txt
+            shasum -a 256 "$ASSET" > "${ASSET}.sha256"
+          fi
 
           echo "Created:"
           ls -lh "$ASSET" "${ASSET}.sha256"
@@ -143,7 +182,8 @@ jobs:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             apaura-v*.tar.gz
-            apaura-v*.tar.gz.sha256
+            apaura-v*.zip
+            apaura-v*.sha256
           if-no-files-found: error
 
   release:

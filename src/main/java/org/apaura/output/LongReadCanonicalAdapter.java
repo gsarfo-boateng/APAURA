@@ -236,7 +236,6 @@ public final class LongReadCanonicalAdapter {
                         + "then smallest mechanism p-value, "
                         + "then existing deterministic mechanism order"
         );
-        info.put("bulk_inference_revision", "apd-default-dev1");
         info.put("gene_test", threePrimeSeq && "ks".equals(geneTest) ? "moderated-dm" : geneTest);
         info.put("apa_summary_number_sites", "all retained PAS assigned to the gene");
         info.put("apa_summary_effect_size", "equal-weight mean sample PAU on retained PAS, APD total variation distance");
