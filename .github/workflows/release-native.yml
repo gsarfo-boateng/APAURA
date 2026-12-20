@@ -117,10 +117,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          NI=native-image
+          if [ "${RUNNER_OS}" = "Windows" ]; then NI=native-image.cmd; fi
           uname -a
           java --version
           mvn --version
-          native-image --version
+          "$NI" --version
 
       - name: Build native executable
         run: mvn -DskipTests package -Pnative
@@ -159,7 +161,9 @@ jobs:
             echo "runner=${{ matrix.runner }}"
             echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             "./package/$EXE" version 2>&1 | head -1 | sed 's/^/apaura_version=/'
-            native-image --version 2>&1 | head -1 | sed 's/^/native_image=/'
+            NI=native-image
+            if [ "${RUNNER_OS}" = "Windows" ]; then NI=native-image.cmd; fi
+            "$NI" --version 2>&1 | head -1 | sed 's/^/native_image=/' || true
             uname -sm 2>/dev/null | sed 's/^/build_os=/' || true
           } > package/BUILD_INFO.txt
 
