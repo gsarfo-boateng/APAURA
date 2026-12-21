@@ -187,7 +187,10 @@ final class ScCanonicalOutputAdapter {
             String eventDirection = !eventEvidence.valid ? "not_tested"
                     : !observed ? "stable"
                     : tutr ? genes.get(row, "apa_direction") : "redistribution";
-            String primary = mechanismChanged ? mechanism : "none";
+            boolean candidate = evidence.valid && evidence.q <= fdrThreshold && observed;
+            String primary = !evidence.valid ? "not_tested"
+                    : !candidate ? "none"
+                    : mechanismChanged ? mechanism : "unresolved";
 
             apaRows.add(new String[]{
                     group,
@@ -271,18 +274,25 @@ final class ScCanonicalOutputAdapter {
         Path details = outDir.resolve("details");
         Files.createDirectories(details);
 
-        copyIfPresent(
-                geneInput,
-                details.resolve(ScApaUsageHarmonizer.GENE_OUTPUT)
-        );
-        copyIfPresent(
-                siteInput,
-                details.resolve(ScApaUsageHarmonizer.SITE_OUTPUT)
-        );
-        copyIfPresent(
-                allResults,
-                details.resolve("all_results.tsv")
-        );
+        // Preserve every generated native compare output once in details/.
+        // Explicit names only: never move arbitrary user input files.
+        for (String name : new String[]{
+                ScApaUsageHarmonizer.GENE_OUTPUT, ScApaUsageHarmonizer.SITE_OUTPUT,
+                "all_results.tsv", "all_results.with_architecture.tsv",
+                "unified_results.tsv", "unified_results.with_architecture.tsv",
+                "lengthening.tsv", "shortening.tsv", "complex_switches.tsv",
+                "observed_replicated_events.tsv", "observed_replicated_events.with_architecture.tsv",
+                "observed_unreplicated_events.tsv", "observed_unreplicated_events.with_architecture.tsv",
+                "celltype_enriched_events.tsv", "celltype_summary.tsv",
+                "condition_x_group_interactions.tsv", "classification_matrix.tsv",
+                "delta_utr_index_matrix.tsv", "js_divergence_matrix.tsv",
+                "specificity_class_matrix.tsv", "specificity_score_matrix.tsv"
+        }) {
+            Path source = outDir.resolve(name);
+            if (Files.isRegularFile(source)) {
+                Files.move(source, details.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
 
         Path existingRunInfo = outDir.resolve("run_info.txt");
         if (Files.isRegularFile(existingRunInfo)
@@ -300,6 +310,7 @@ final class ScCanonicalOutputAdapter {
         info.put("output_schema_variant", "single-cell-grouped");
         info.put("mode", "sc");
         info.put("analysis", "compare");
+        info.put("reporting_revision", "mechanisms-layout-1");
         info.put("sites", arg(args, "--sites", "NA"));
         info.put("samples", arg(args, "--samples", "NA"));
         info.put("counts", arg(args, "--counts", "NA"));
@@ -322,7 +333,7 @@ final class ScCanonicalOutputAdapter {
         info.put("mechanism_scope", "TUTR when all PAS map to one high-confidence terminal family; "
                 + "ALE redistribution when PAS and families map one-to-one; "
                 + "MIXED/unresolved genes have gene-level usage only, no mechanism-specific events");
-        info.put("architecture_source", "all_results.with_architecture.tsv; "
+        info.put("architecture_source", "details/all_results.with_architecture.tsv; "
                 + "missing architecture sidecars imply UNRESOLVED");
         info.put("site_mechanism_unassigned", "none; event_id=NA; PAU retained");
         info.put(
@@ -361,7 +372,7 @@ final class ScCanonicalOutputAdapter {
                 "gene direction describes observed effects when the selected test is available; "
                         + "TUTR event direction describes observed effects under the corresponding selected test; "
                         + "changed_mechanisms requires eligible event FDR and APD thresholds; "
-                        + "not_tested means no eligible test; original native results remain in apaura_usage.tsv"
+                        + "not_tested means no eligible canonical test; unresolved means supported gene without resolvable qualifying mechanism; original native results remain in details/apaura_usage.tsv"
         );
         info.put(
                 "site_statistics",
@@ -370,7 +381,7 @@ final class ScCanonicalOutputAdapter {
         );
         info.put(
                 "legacy_outputs",
-                "preserved in details/ and retained at the top level for backward compatibility"
+                "preserved once in details/; top level is apa.tsv, apa_events.tsv, apa_sites.tsv, run_info.txt"
         );
 
         CanonicalOutputWriter.writeRunInfo(

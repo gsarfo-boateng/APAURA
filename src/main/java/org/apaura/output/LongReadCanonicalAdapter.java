@@ -149,7 +149,8 @@ public final class LongReadCanonicalAdapter {
                     metrics,
                     threePrimeSeq,
                     geneTest,
-                    siteLrtDiagnosticOnly
+                    siteLrtDiagnosticOnly,
+                    fdr, minDeltaPau, internalExonThreshold, aleThreshold, ipaThreshold, tutrThreshold
             ));
 
             for (String mechanism : EVENT_MECHANISMS) {
@@ -298,13 +299,15 @@ public final class LongReadCanonicalAdapter {
 
         info.put("statistical_validation", "PROVISIONAL; independent genome-wide and biological validation pending");
         if (siteLrtDiagnosticOnly) {
-            info.put("apa_summary_primary_mechanism", "NA in canonical tables");
+            info.put("reporting_revision", "mechanisms-layout-1");
+            info.put("apa_summary_primary_mechanism", "dominant observed qualifying mechanism by gene-wide usage-weighted score; tied scores multiple; unavailable score unresolved");
+            info.put("primary_mechanism_score", "IPA/internal_exon absolute compartment PAU change; ALE common terminal PAU mass times branch-composition TV; TUTR sum of common branch PAU mass times within-branch TV; computed from mean gene PAS usage; descriptive, not additive");
             info.put("event_pvalue_semantics", "NA in canonical tables");
             info.put("event_fdr_semantics", "NA in canonical tables");
             info.put("site_fdr", "NA in canonical tables");
             info.put("site_statistical_scope", "beta-binomial site LRT is diagnostic only (liberal at small n): canonical site and event pvalue/fdr are NA; values in details/apa_sites.tsv and details/apa.tsv");
             info.put("event_statistical_scope", "no calibrated event-level test in this route; use --gene-test dm-permutation for permutation-calibrated mechanism tests");
-            info.put("changed_mechanisms_semantics", "NA in canonical tables: legacy calls gated on the beta-binomial site LRT are in details/apa.tsv");
+            info.put("changed_mechanisms_semantics", "observed mechanism effects and directions passing their configured thresholds in genes passing the gene candidate rule; not independent mechanism significance; none, unresolved, not_tested are distinct; legacy beta-binomial-gated calls remain in details/apa.tsv");
             info.put("classification_support", "canonical calls rest on the gene test only; apa_direction and effect sizes are descriptive thresholds, not tests");
         }
         if ("dm-permutation".equals(geneTest)) {
@@ -342,14 +345,16 @@ public final class LongReadCanonicalAdapter {
             ArchitectureAnalysis.Metrics metrics,
             boolean threePrimeSeq,
             String geneTest,
-            boolean siteLrtDiagnosticOnly
+            boolean siteLrtDiagnosticOnly,
+            double fdr, double minDeltaPau, double internalExonThreshold,
+            double aleThreshold, double ipaThreshold, double tutrThreshold
     ) {
         Map<String, String> row =
                 new LinkedHashMap<String, String>();
 
         String[] span = span(sites);
         SiteCluster first = sites.get(0);
-        String primary = siteLrtDiagnosticOnly ? "NA" : primaryMechanism(gene, tests);
+        String primary = siteLrtDiagnosticOnly ? "not_tested" : primaryMechanism(gene, tests);
 
         row.put("chrom", first.chrom);
         row.put("start", span[0]);
@@ -361,7 +366,7 @@ public final class LongReadCanonicalAdapter {
         row.put("apa_architecture", gene.apaType);
         row.put("apa_change", gene.apaChange ? "yes" : "no");
         row.put("apa_direction", gene.apaDirection);
-        row.put("changed_mechanisms", siteLrtDiagnosticOnly ? "NA" : gene.changedMechanisms);
+        row.put("changed_mechanisms", siteLrtDiagnosticOnly ? "not_tested" : gene.changedMechanisms);
         row.put("primary_mechanism", primary);
 
         // Gene-level statistics are independent of mechanism significance.
@@ -393,6 +398,18 @@ public final class LongReadCanonicalAdapter {
             row.put("effect_size", fmt(gene.apd));
             row.put("pvalue", tested ? fmt(gene.compositionPvalue) : "NA");
             row.put("fdr", tested ? fmt(gene.compositionFdr) : "NA");
+        }
+        if (siteLrtDiagnosticOnly) {
+            // The gene-level test is the only inferential gate. Never use legacy site q-values.
+            boolean eligible = !"NA".equals(row.get("pvalue")) && !"NA".equals(row.get("fdr"));
+            boolean candidate = eligible && Double.isFinite(gene.compositionFdr)
+                    && gene.compositionFdr <= fdr && Double.isFinite(gene.apd)
+                    && gene.apd >= minDeltaPau;
+            ObservedMechanisms.Labels labels = ObservedMechanisms.classify(
+                    eligible, candidate, gene, metrics, sites, tests,
+                    internalExonThreshold, aleThreshold, ipaThreshold, tutrThreshold);
+            row.put("changed_mechanisms", labels.changed);
+            row.put("primary_mechanism", labels.primary);
         }
         return row;
     }

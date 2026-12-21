@@ -253,7 +253,7 @@ Then inspect:
 
 - `effect_size` for magnitude;
 - `apa_direction` for direction;
-- `changed_mechanisms` and `primary_mechanism` (`NA` unless `--gene-test dm-permutation`);
+- `changed_mechanisms` and `primary_mechanism` (observed labels under gene-only inference; independent support under `dm-permutation`);
 - `apa_sites.tsv` for individual PAS (site `pvalue`/`fdr` are `NA` unless `dm-permutation`);
 - `apa_events.tsv` for mechanism-level detail;
 - `details/apa_sites.tsv` and `details/apa.tsv` for the exploratory beta-binomial site test and the calls gated on it.

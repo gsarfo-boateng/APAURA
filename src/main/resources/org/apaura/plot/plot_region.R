@@ -198,10 +198,10 @@ apa_file <- file.path(
 )
 
 # BEGIN APAURA_SC_SITE_FILE
-sc_site_file <- file.path(
-  results_dir,
-  "apaura_site_usage.tsv"
-)
+sc_site_file <- file.path(results_dir, "details", "apaura_site_usage.tsv")
+if (!file.exists(sc_site_file)) {
+  sc_site_file <- file.path(results_dir, "apaura_site_usage.tsv")
+}
 
 sc_plot_region <- (
   !file.exists(apa_file)
@@ -395,6 +395,8 @@ if (sc_plot_region) {
     )
   )
 
+  sc_event_candidates <- c(file.path(results_dir, "details", basename(sc_event_candidates)),
+                           sc_event_candidates)
   sc_event_candidates <- sc_event_candidates[
     file.exists(sc_event_candidates)
   ]

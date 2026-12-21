@@ -174,10 +174,7 @@ IPA remains a separate termination mechanism.
 
 ## Mechanism-specific support acceptance
 
-A mechanism can enter `changed_mechanisms` only when both its effect threshold
-and mechanism-specific statistical support are satisfied. In the canonical tables
-this column is `NA` unless `--gene-test dm-permutation` supplies calibrated
-mechanism tests; the beta-binomial-gated calls stay in `details/apa.tsv`.
+Under gene-only inference, compact mechanism labels require the gene candidate rule and observed mechanism effect/direction gates; the primary label uses comparable gene-wide weighted effects, not site p/q. Independent mechanism inference under `dm-permutation` retains its original support rules. Beta-binomial-gated legacy calls stay in `details/apa.tsv`. See [output schema](OUTPUT_SCHEMA.md). The following historical mechanism-support checks refer to mechanism-specific inference, not the observed labels.
 
 ```text
 TUTR -> significant TUTR or ALE+TUTR site/event support

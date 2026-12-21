@@ -63,15 +63,15 @@ for fname in ('apa.tsv','apa_events.tsv','apa_sites.tsv'):
 arch=rows(out/'architecture/details/exchangeable_dm_statistics.tsv')
 assert {'TUTR','ALE','IPA'}.issubset({r['hypothesis_id'] for r in arch if r['level']=='mechanism'})
 for r in rows(out/'architecture/apa.tsv'):assert r['changed_mechanisms']=='none',r
-sc=rows(out/'sc_replicated/all_results.tsv')
+sc=rows(out/'sc_replicated/details/all_results.tsv')
 assert len(sc)==4,sc
 for r in sc:
     assert r['distribution_test']=='SAMPLE_LABEL_PERMUTATION_JS_RESOLUTION_LIMITED',r
     assert float(r['distribution_pvalue'])>=1/3-1e-6,r
     assert r['qvalue']=='NA',r
-for r in rows(out/'sc_replicated/apaura_usage.tsv'):
+for r in rows(out/'sc_replicated/details/apaura_usage.tsv'):
     assert r['formal_support']=='no' and r['evidence_status']=='limited_permutation_resolution',r
-for r in rows(out/'sc_replicated/apa.tsv'):assert r['fdr']=='NA' and r['changed_mechanisms']=='none',r
-for r in rows(out/'sc_replicated/condition_x_group_interactions.tsv'):assert r['qvalue']=='NA',r
+for r in rows(out/'sc_replicated/apa.tsv'):assert r['fdr']=='NA' and r['changed_mechanisms']=='not_tested',r
+for r in rows(out/'sc_replicated/details/condition_x_group_interactions.tsv'):assert r['qvalue']=='NA',r
 print('PASS: exchangeable raw-count gene/site/mechanism paths; direct/isoquant equivalence; replicated SC resolution and diagnostic-only interactions')
 PY

@@ -57,7 +57,7 @@ class ScApaUsageHarmonizerTest {
                 "--out", out.toString()
         });
 
-        Table row = firstDataRow(out.resolve("apaura_usage.tsv"));
+        Table row = firstDataRow(out.resolve("details/apaura_usage.tsv"));
         assertEquals(0.12, row.d("apd"), 1.0e-9);
         assertEquals(0.04, row.d("delta_wpi"), 1.0e-9);
         assertEquals("yes", row.s("observed_change"));
@@ -123,7 +123,7 @@ class ScApaUsageHarmonizerTest {
         });
 
         List<String> lines = Files.readAllLines(
-                out.resolve("apaura_site_usage.tsv"),
+                out.resolve("details/apaura_site_usage.tsv"),
                 StandardCharsets.UTF_8
         );
         String[] header = lines.get(0).split("\\t", -1);
@@ -138,7 +138,7 @@ class ScApaUsageHarmonizerTest {
         // Coordinates alone must not imply tandem UTR architecture.
         Table canonical = firstDataRow(out.resolve("apa.tsv"));
         assertEquals("UNRESOLVED", canonical.s("apa_architecture"));
-        assertEquals("none", canonical.s("primary_mechanism"));
+        assertEquals("not_tested", canonical.s("primary_mechanism"));
         assertEquals("not_tested", canonical.s("apa_direction"));
         assertEquals(1, Files.readAllLines(out.resolve("apa_events.tsv"),
                 StandardCharsets.UTF_8).size());
@@ -202,7 +202,7 @@ class ScApaUsageHarmonizerTest {
                 "--out", out.toString()
         });
 
-        Table row = firstDataRow(out.resolve("apaura_usage.tsv"));
+        Table row = firstDataRow(out.resolve("details/apaura_usage.tsv"));
         assertEquals("T::CD4", row.s("group"));
         assertEquals("2", row.s("n_control_samples"));
         assertEquals("2", row.s("n_treated_samples"));
@@ -214,7 +214,7 @@ class ScApaUsageHarmonizerTest {
         assertEquals("G1", canonical.s("gene_id"));
         // This input deliberately contains a significant legacy Welch p-value
         // and no eligible distribution test: it must not yield a formal call.
-        assertEquals("none", canonical.s("primary_mechanism"));
+        assertEquals("not_tested", canonical.s("primary_mechanism"));
         assertEquals("not_tested", canonical.s("apa_direction"));
         assertEquals("no", row.s("formal_support"));
         assertEquals("NA", canonical.s("fdr"));
@@ -374,8 +374,8 @@ class ScApaUsageHarmonizerTest {
             });
             Table gene = firstDataRow(out.resolve("apa.tsv"));
             assertEquals(architecture, gene.s("apa_architecture"));
-            assertEquals(mechanism, gene.s("primary_mechanism"));
-            assertEquals(mechanism, gene.s("changed_mechanisms"));
+            assertEquals("none".equals(mechanism) ? "unresolved" : mechanism, gene.s("primary_mechanism"));
+            assertEquals("none".equals(mechanism) ? "unresolved" : mechanism, gene.s("changed_mechanisms"));
             assertEquals("redistribution", gene.s("apa_direction"));
             assertEquals(0.12, gene.d("effect_size"), 1.0e-9);
             assertEquals(0.01, gene.d("pvalue"), 1.0e-9);

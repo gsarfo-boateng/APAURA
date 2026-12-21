@@ -53,8 +53,8 @@ class Phase4ConsistencyRegressionTest {
     @Test void canonicalTablesOmitBetaBinomialOutsideDmPermutation() throws Exception {
         Path out = direct("permutation", "--gene-test", "permutation");
         Map<String, String> gene = rows(out.resolve("apa.tsv")).get(0);
-        assertEquals("NA", gene.get("changed_mechanisms"));
-        assertEquals("NA", gene.get("primary_mechanism"));
+        assertEquals("none", gene.get("changed_mechanisms"));
+        assertEquals("none", gene.get("primary_mechanism"));
         assertEquals("shortening", gene.get("apa_direction"), "descriptive direction is kept");
         assertEquals(1.0 / 3.0, Double.parseDouble(gene.get("pvalue")), 1e-9);
         for (Map<String, String> r : rows(out.resolve("apa_events.tsv"))) {

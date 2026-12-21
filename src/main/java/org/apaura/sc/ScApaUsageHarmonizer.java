@@ -258,8 +258,8 @@ final class ScApaUsageHarmonizer {
                 "APAURA single-cell usage harmonization complete.%n"
                         + "Gene usage: %s%n"
                         + "Site PAU: %s%n",
-                geneOutput.toAbsolutePath(),
-                siteOutput.toAbsolutePath()
+                outDir.resolve("details").resolve(GENE_OUTPUT).toAbsolutePath(),
+                outDir.resolve("details").resolve(SITE_OUTPUT).toAbsolutePath()
         );
     }
 

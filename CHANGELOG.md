@@ -113,3 +113,9 @@ See [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md) and [
 ### RBP
 
 - Motif enrichment around regulated PAS and ALE splice acceptors.
+
+### v1.0.0 reporting revision (mechanisms-layout-1)
+
+- Populate observed mechanism labels in gene-only bulk routes without promoting site p-values.
+- Consolidate single-cell comparison diagnostics under details; preserve all native tables and canonical numerical results.
+- Record reporting provenance in run_info.txt.

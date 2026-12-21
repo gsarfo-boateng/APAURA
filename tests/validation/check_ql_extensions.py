@@ -164,7 +164,7 @@ def check_case(cmd, root, n, unequal, batch, genes):
         invoke(cmd,["sc","compare","--sites",root/"sites.tsv","--samples",root/"sc_samples.tsv",
             "--counts",root/"sc_counts.tsv","--control","control","--treated","treated","--gene-test",method,
             "--no-interactions","--out",out],root/("sc_"+method+".log"))
-        rows=table(out/"apaura_usage.tsv"); canonical=table(out/"apa.tsv")
+        rows=table(out/"details/apaura_usage.tsv"); canonical=table(out/"apa.tsv")
         assert len(rows)==genes*2
         c={(r["group"],r["gene_id"]):r for r in canonical}
         for group in ("ALL","ALT"):
@@ -185,7 +185,7 @@ def check_case(cmd, root, n, unequal, batch, genes):
                         assert r["apa_classification"].startswith("observed_"),r
             subtruth=truth if group=="ALL" else {g:False for g in truth}
             stats.append(metrics(sub,subtruth,None,"distribution_pvalue","distribution_qvalue",n=n,unequal=int(unequal),batch=batch,mode="single-cell",method=method,group=group))
-    assert (sc["ql-dm"]/"apaura_site_usage.tsv").read_bytes()==(sc["js-permutation"]/"apaura_site_usage.tsv").read_bytes()
+    assert (sc["ql-dm"]/"details/apaura_site_usage.tsv").read_bytes()==(sc["js-permutation"]/"details/apaura_site_usage.tsv").read_bytes()
     if n==2 and not unequal and batch==1:
         # An explicitly higher short-read minimum must be respected.
         strict=root/"sr_2v2_min3"
@@ -199,7 +199,7 @@ def check_case(cmd, root, n, unequal, batch, genes):
         out=root/"sc_missing"
         invoke(cmd,["sc","compare","--sites",root/"sites.tsv","--samples",root/"sc_samples.tsv",
             "--counts",missing,"--control","control","--treated","treated","--gene-test","ql-dm","--no-interactions","--out",out],root/"sc_missing.log")
-        record=next(r for r in table(out/"apaura_usage.tsv") if r["group"]=="ALL" and r["gene_id"]=="G00000")
+        record=next(r for r in table(out/"details/apaura_usage.tsv") if r["group"]=="ALL" and r["gene_id"]=="G00000")
         assert record["distribution_pvalue"]=="NA" and record["distribution_qvalue"]=="NA" and record["formal_support"]=="no",record
         # Genuine 1v1: model must not rescue p-values by pooling.
         for mode,fn,samples_path in (("short-read","sr","sr_samples.tsv"),("sc","sc","sc_samples.tsv")):
@@ -219,7 +219,7 @@ def check_case(cmd, root, n, unequal, batch, genes):
                       "--control","control","--treated","treated","--gene-test","ql-dm","--no-interactions","--out",out]
             invoke(cmd,args,root/(fn+"_1v1.log"))
             assert all(r["pvalue"]=="NA" and r["fdr"]=="NA" for r in table(out/"apa.tsv"))
-            if mode=="sc": assert all(r["distribution_pvalue"]=="NA" for r in table(out/"apaura_usage.tsv"))
+            if mode=="sc": assert all(r["distribution_pvalue"]=="NA" for r in table(out/"details/apaura_usage.tsv"))
             else: assert all(r["pvalue"]=="NA" for r in table(out/"details/apa_events_full.tsv"))
     return stats
 

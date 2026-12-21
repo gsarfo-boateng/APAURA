@@ -59,8 +59,8 @@ $h["gene_id"] == "GENE1" &&
 $h["apa_architecture"] == "TUTR" &&
 $h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"] == "shortening" &&
-$h["changed_mechanisms"] == "NA" &&
-$h["primary_mechanism"] == "NA" &&
+$h["changed_mechanisms"] == "none" &&
+$h["primary_mechanism"] == "none" &&
 $h["number_sites"] == "2" &&
 ($h["effect_size"] + 0) > 0.549999 &&
 ($h["effect_size"] + 0) < 0.550001 {
@@ -341,8 +341,8 @@ $h["gene_id"]=="TUTR1" &&
 $h["apa_architecture"]=="TUTR" &&
 $h["fdr"] != "NA" && ($h["fdr"] + 0) >= 0.3333333 && ($h["fdr"] + 0) <= 1 &&
 $h["apa_direction"]=="shortening" &&
-$h["changed_mechanisms"]=="NA" &&
-$h["primary_mechanism"]=="NA" {
+$h["changed_mechanisms"]=="none" &&
+$h["primary_mechanism"]=="none" {
     found=1
 }
 END { exit(found ? 0 : 1) }
@@ -498,19 +498,24 @@ apaura sc compare \
   --no-interactions \
   --out tests/out_sc_compare
 
-test -s tests/out_sc_compare/all_results.tsv
-test -s tests/out_sc_compare/all_results.with_architecture.tsv
-test -s tests/out_sc_compare/observed_unreplicated_events.tsv
-test -s tests/out_sc_compare/observed_unreplicated_events.with_architecture.tsv
-test -s tests/out_sc_compare/apaura_usage.tsv
-test -s tests/out_sc_compare/apaura_site_usage.tsv
+test -s tests/out_sc_compare/details/all_results.tsv
+python3 - <<'PYLAYOUT'
+from pathlib import Path
+p=Path("tests/out_sc_compare")
+assert {f.name for f in p.iterdir()}=={"apa.tsv","apa_events.tsv","apa_sites.tsv","run_info.txt","details"}
+PYLAYOUT
+test -s tests/out_sc_compare/details/all_results.with_architecture.tsv
+test -s tests/out_sc_compare/details/observed_unreplicated_events.tsv
+test -s tests/out_sc_compare/details/observed_unreplicated_events.with_architecture.tsv
+test -s tests/out_sc_compare/details/apaura_usage.tsv
+test -s tests/out_sc_compare/details/apaura_site_usage.tsv
 
-grep -q 'OBSERVED_' tests/out_sc_compare/all_results.tsv
-grep -q 'apa_architecture' tests/out_sc_compare/all_results.with_architecture.tsv
-grep -q $'\tapd\tusage_jsd\t' tests/out_sc_compare/apaura_usage.tsv
-grep -q $'\tcontrol_pau\ttreated_pau\tdelta_pau' tests/out_sc_compare/apaura_site_usage.tsv
-assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tlengthening\tlengthening\tobserved_lengthening\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
-assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tshortening\tshortening\tobserved_shortening\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/apaura_usage.tsv
+grep -q 'OBSERVED_' tests/out_sc_compare/details/all_results.tsv
+grep -q 'apa_architecture' tests/out_sc_compare/details/all_results.with_architecture.tsv
+grep -q $'\tapd\tusage_jsd\t' tests/out_sc_compare/details/apaura_usage.tsv
+grep -q $'\tcontrol_pau\ttreated_pau\tdelta_pau' tests/out_sc_compare/details/apaura_site_usage.tsv
+assert_re '^ALL\tGENE1\tGENE1\tchr1\t\+\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.142857\t0\.857143\t0\.714286\t0\.714286\t.*\tyes\tno\tno\tlengthening\tlengthening\tobserved_lengthening\tobserved_lengthening\tdescriptive_only\t' tests/out_sc_compare/details/apaura_usage.tsv
+assert_re '^ALL\tGENE2\tGENE2\tchr2\t-\t2\tUNREPLICATED_OBSERVED_SHIFT\t1\t1\t35\t35\t0\.857143\t0\.142857\t-0\.714286\t0\.714286\t.*\tyes\tno\tno\tshortening\tshortening\tobserved_shortening\tobserved_shortening\tdescriptive_only\t' tests/out_sc_compare/details/apaura_usage.tsv
 
 # RBP motif-enrichment regression test
 python3 tests/make_rbp_synthetic.py

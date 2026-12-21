@@ -788,32 +788,25 @@ public final class PlotRegionCommand {
     // Mode detection
     // ========================================================
 
+    private static boolean scResultFileExists(File results, String name) {
+        return new File(new File(results, "details"), name).isFile()
+                || new File(results, name).isFile();
+    }
+
     private static String detectMode(
             File results
     ) throws IOException {
 
         // BEGIN APAURA_SC_PLOT_REGION_MODE
         if (
-                new File(
-                        results,
-                        "apaura_site_usage.tsv"
-                ).isFile()
+                scResultFileExists(results, "apaura_site_usage.tsv")
                         &&
                 (
-                        new File(
-                                results,
-                                "observed_unreplicated_events.with_architecture.tsv"
-                        ).isFile()
+                        scResultFileExists(results, "observed_unreplicated_events.with_architecture.tsv")
                                 ||
-                        new File(
-                                results,
-                                "all_results.with_architecture.tsv"
-                        ).isFile()
+                        scResultFileExists(results, "all_results.with_architecture.tsv")
                                 ||
-                        new File(
-                                results,
-                                "unified_results.with_architecture.tsv"
-                        ).isFile()
+                        scResultFileExists(results, "unified_results.with_architecture.tsv")
                 )
         ) {
             return "short-read";

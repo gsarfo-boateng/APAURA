@@ -100,11 +100,12 @@ with tempfile.TemporaryDirectory(prefix="apaura-ql-") as temp:
                 assert math.isclose(float(g["pvalue"]), float(d["pvalue"]), rel_tol=1e-8)
                 assert math.isclose(float(g["fdr"]), float(d["fdr"]), rel_tol=1e-8)
             assert g["apa_direction"] == "shortening" and float(g["effect_size"]) > .5
-            assert g["changed_mechanisms"] == g["primary_mechanism"] == "NA"
+            expected_label = "not_tested" if g["fdr"] == "NA" else ("TUTR" if float(g["fdr"]) <= .05 else "none")
+            assert g["changed_mechanisms"] == g["primary_mechanism"] == expected_label, g
             for name in ("apa_events.tsv", "apa_sites.tsv"):
                 assert all(r["pvalue"] == r["fdr"] == "NA" for r in rows(out / name))
             canonical = rows(out / "apa.tsv")
             if previous is not None:
                 assert canonical == previous, (nc, nt, mode, canonical, previous)
             previous = canonical
-        print(f"PASS: {nc}v{nt} auto={selected}, explicit overrides, cross-mode parity, unchanged PAS counts, no canonical site/mechanism inference")
+        print(f"PASS: {nc}v{nt} auto={selected}, explicit overrides, cross-mode parity, unchanged PAS counts, no canonical site/mechanism p/q inference; observed labels")
