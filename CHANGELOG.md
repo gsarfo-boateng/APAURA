@@ -4,15 +4,17 @@
 
 ### First formal release
 
+- Final audit correction: test eligible zero-Pearson-dispersion genes using moderated dispersion; exclude zero dispersions from prior estimation. The audited bulk refresh preserves retained PAS counts and matches the independent replay. See [final benchmark validation](benchmark/FINAL_VALIDATION.md). Historical published v1.0.0 artifacts and source provenance are archived.
+
 - `ql-dm`: genes whose replicates fit exactly (zero Pearson dispersion, e.g. a complete PAS switch, or identical replicates) are now tested instead of reported NA; they are excluded only from the empirical-Bayes prior estimate. Simulation scenarios at 3'-seq depth and with logistic-normal compositions added to `tests/validation/QlHeadToHead.java`; calibration text, runtime warnings and limitations updated to match.
 - Include opt-in short-read event and single-cell pseudobulk QL-DM without changing their respective moderated DM and JS permutation defaults. Clarify single-cell support labels and compact short-read summary semantics without adding canonical columns. Archive the [CLL calibration](benchmark/CLL_CALIBRATION.md), including event-level limitations and the exact native statistical replay.
 
-- Freeze the validated bulk inference implementation at source checkpoint b0f1828. Update the version, citation and cross-platform distribution; no change to statistical kernels. QL-DM is provisional, especially at 2 vs 2 and under unequal dispersion.
+- Initial bulk inference implementation at source checkpoint b0f1828; finalized after the ac8d4a9 correction. Update the version, citation and cross-platform distribution; no change to statistical kernels. QL-DM is provisional, especially at 2 vs 2 and under unequal dispersion.
 - Five native platforms and portable JAR; version/architecture checks, JVM and native integration tests, build provenance, checksums, GPL notices and draft publication after successful builds.
 
 - `--gene-test ql-dm` in run-3seq, run-direct and run-isoquant: provisional quasi-likelihood Dirichlet-multinomial F test (empirical-Bayes Pearson quasi-dispersion, F reference distribution). Gene-level only; writes `details/three_seq_ql.tsv` (3'-seq) or `details/gene_ql.tsv` (long read); warns below three samples per condition. Default auto selects QL-DM when both selected conditions have at least two biological samples, APD permutation otherwise (NA gene p/FDR for unreplicated conditions). Explicit choices remain available. Synthetic balanced and unbalanced designs verify cross-mode parity and the selected method; author-reported GSE158985 concordance is in benchmark/LIMITATIONS.md. The 2v2 power and calibration and unequal-dispersion limitations remain. Short-read runtime explicitly warns about exploratory p/FDR. Simulation tools: `tests/validation/run_ql_check.sh`; comparison with external gene tables: `tests/validation/compare_gene_calls.py`.
 
-- Canonical direct RNA, IsoQuant and 3'-seq tables no longer report the beta-binomial site LRT outside `--gene-test dm-permutation`: `changed_mechanisms`, `primary_mechanism` and event/site `pvalue`/`fdr` are `NA`, with the site test kept under `details/`.
+- Canonical direct RNA, IsoQuant and 3'-seq tables no longer report the beta-binomial site LRT outside `--gene-test dm-permutation`: event/site `pvalue`/`fdr` are `NA`, with site tests kept under `details/`. Gene mechanism labels in gene-only routes describe observed usage in eligible candidates and are not independent mechanism significance.
 - All permutation routes use Benjamini-Hochberg; single-cell Monte Carlo default raised to 9,999 draws.
 - `apa_change` in `details/apa.tsv` and `details/apa_architecture.tsv` follows the gene test in every route (gene FDR <= threshold and APD >= `--min-delta-pau`); site-derived mechanism calls stay in `changed_mechanisms`. With two or three replicates per condition the permutation gene tests cannot reach FDR 0.05, so no gene is called.
 - The `ModeratedDmBootstrap` validation kernel requires three replicates per condition unless validation code passes 2 explicitly; the head-to-head summary estimates realized FDR as the mean false-discovery proportion over batches, each method over its own testing family.
@@ -28,7 +30,7 @@
 - Single-cell source engine is the JVM/native default; exact small-sample JS permutations and one primary testing family; Welch and interaction results diagnostic only.
 - Expanded regression tests, canonical documentation and build-only four-platform workflows. Historical release tag and binaries are unchanged; published as `v0.10.1-r2` and `v0.10.1-r3`. Native plotting, cross-platform results, final biological benchmarks and scientific calibration remain open; recovered sc3UTR source licensing is resolved (sole author, GPL-3.0-only; see NOTICE.md).
 
-See [review candidate distribution](docs/REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md).
+See [review candidate distribution](docs/history/REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical limitations](docs/history/STATISTICAL_REVIEW_CANDIDATE.md).
 
 
 ### Statistical reporting update (version retained at 0.10.1)

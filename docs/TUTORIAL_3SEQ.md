@@ -1,6 +1,6 @@
 # Tutorial: protocol-aware 3′-end sequencing with `run-3seq`
 
-> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+> **Statistical scope:** See [current validation](VALIDATION.md), [statistical methods](STATISTICAL_METHODS.md) and [limitations](../benchmark/LIMITATIONS.md). Historical examples are not evidence of current significance.
 
 
 This tutorial describes the APAURA `run-3seq` workflow for aligned 3′-end sequencing datasets.

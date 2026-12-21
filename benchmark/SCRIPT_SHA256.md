@@ -1,6 +1,6 @@
 # Archived script SHA-256
 
-> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+> **Historical benchmark record:** Commands and results in this file describe earlier builds. See [final v1.0.0 validation](FINAL_VALIDATION.md) for the audited benchmark results; do not mix historical and current statistics.
 
 
 Checksums identify the archived code copies (not benchmark executables or results).

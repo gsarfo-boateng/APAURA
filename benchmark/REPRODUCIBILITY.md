@@ -1,6 +1,6 @@
 # Reproducing the benchmark
 
-> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+> **Historical benchmark record:** Commands and results in this file describe earlier builds. See [final v1.0.0 validation](FINAL_VALIDATION.md) for the audited benchmark results; do not mix historical and current statistics.
 
 
 Each dataset README identifies the original inputs and design. `scripts/` holds reviewed copies of the successful local analysis code. Scripts may use workstation-specific paths and require configuration; do not substitute default parameters for recorded ones. Obtain public reads using the listed SRA accessions and appropriate download tools (SRA Toolkit or ENA); obtain the exact reference releases identified in the methods and scripts. Do not distribute private inputs. For Mouse_METTL3, public accession/data availability has not been verified.

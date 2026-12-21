@@ -33,4 +33,4 @@ Synthetic tests verify expected implementation behavior against constructed trut
 
 ## Statistical reporting update
 
-See [statistical reporting and limitations](docs/statistical-reporting.md). Software version remains 0.10.1.
+See [statistical reporting and limitations](docs/STATISTICAL_METHODS.md). Software version remains 0.10.1.

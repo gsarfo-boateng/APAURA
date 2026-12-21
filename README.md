@@ -1294,14 +1294,14 @@ Copyright © 2026 George Boateng-Sarfo
 ## Statistical reporting update
 
 APAURA v1.0.0 retains the three canonical TSV headers.
-See [statistical reporting and limitations](docs/statistical-reporting.md) and
+See [statistical methods](docs/STATISTICAL_METHODS.md) and
 [experimental common DM](docs/experimental-common-dm.md).
 
-For historical review records see [FINAL_REVIEW_LIMITATIONS.md](docs/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration remains open; recovered-source licensing is resolved as documented in NOTICE.md.
+For historical review records see [FINAL_REVIEW_LIMITATIONS.md](docs/history/FINAL_REVIEW_LIMITATIONS.md). Statistical calibration remains open; recovered-source licensing is resolved as documented in NOTICE.md.
 
 ### Statistical scope and limitations
 
-The optional `--gene-test dm-permutation` reference route for direct RNA, IsoQuant and 3'-end sequencing uses label-blind pooled DM scores and sample-label permutations with separate gene, site and mechanism BH families. It requires exchangeable independent biological samples and has limited small-cohort resolution. It does not replace or certify the historical moderated DM LRT. Single-cell source comparison now uses a single JS distribution family; Welch and within-sample context/interaction contrasts are diagnostic only. See [statistical review limitations](docs/STATISTICAL_REVIEW_CANDIDATE.md) before interpreting any p-values or FDRs. Short-read pseudo-count calibration and complete biological validation remain open.
+The optional `--gene-test dm-permutation` reference route for direct RNA, IsoQuant and 3'-end sequencing uses label-blind pooled DM scores and sample-label permutations with separate gene, site and mechanism BH families. It requires exchangeable independent biological samples and has limited small-cohort resolution. It does not replace or certify the historical moderated DM LRT. Single-cell source comparison now uses a single JS distribution family; Welch and within-sample context/interaction contrasts are diagnostic only. See [statistical review limitations](docs/STATISTICAL_METHODS.md) before interpreting any p-values or FDRs. Short-read pseudo-count calibration and complete biological validation remain open.
 
 ### Optional QL-DM methods
 
@@ -1309,7 +1309,11 @@ In v1.0.0, `short-read --gene-test ql-dm` and
 `sc compare --gene-test ql-dm` request provisional event-level and
 biological-sample pseudobulk QL-DM inference, respectively. Short-read defaults
 to moderated DM; single-cell comparison defaults to sample-label JS permutation.
-Neither extension has established general FDR control; see the [statistical review](docs/STATISTICAL_REVIEW_CANDIDATE.md)
+Neither extension has established general FDR control; see the [statistical review](docs/STATISTICAL_METHODS.md)
 for eligibility, output semantics and the limited calibration screen.
 
 The [CLL 10-vs-10 calibration](benchmark/CLL_CALIBRATION.md) supports retaining moderated DM for short-read gene-level inference in that setting; event-level calibration remains limited. Both short-read methods report provisional nominal statistics.
+
+## Final validation
+
+The 21 December 2026 audit-corrected benchmark results and statistical scope are recorded in [benchmark/FINAL_VALIDATION.md](benchmark/FINAL_VALIDATION.md). Earlier review-era documents are preserved in [docs/history](docs/history/README.md).

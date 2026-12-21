@@ -1,6 +1,6 @@
 # Tutorial: conventional short-read RNA-seq
 
-> **Review candidate:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+> **Statistical scope:** See [current validation](VALIDATION.md), [statistical methods](STATISTICAL_METHODS.md) and [limitations](../benchmark/LIMITATIONS.md). Historical examples are not evidence of current significance.
 
 
 ## Evidence model
@@ -153,7 +153,7 @@ Bonferroni/BH combination, with at least two informative biological samples
 per condition. The default `moderated-dm` route is unchanged. Both routes
 are exploratory: coverage-derived pseudo-count FDR control is not
 established, particularly for unequal variability and small designs.
-See [statistical review](STATISTICAL_REVIEW_CANDIDATE.md).
+See [statistical review](STATISTICAL_METHODS.md).
 
 ### Interpreting the compact gene table
 

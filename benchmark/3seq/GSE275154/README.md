@@ -1,6 +1,6 @@
 # GSE275154 — human PAS-seq
 
-> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../../../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+> **Historical benchmark record:** Commands and results in this file describe earlier builds. See [final v1.0.0 validation](FINAL_VALIDATION.md) for the audited benchmark results; do not mix historical and current statistics.
 
 
 [GSE275154](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE275154); Soles et al., DOI 10.1101/gad.353718.126. HEK293T, 25 µM control or U1 AMO, three biological replicates per group.

@@ -1,6 +1,6 @@
 # APAURA 1.0.0 output schema
 
-> **Statistical interpretation:** Read [current methods and validation boundaries](REVIEW_CANDIDATE_DISTRIBUTION.md) and [statistical review](STATISTICAL_REVIEW_CANDIDATE.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
+> **Statistical interpretation:** Read [current methods and validation boundaries](VALIDATION.md) and [statistical review](STATISTICAL_METHODS.md) alongside this document. Historical examples and significance values are not newly validated scientific results; use commit-specific output metadata.
 
 
 The following compact direct RNA, IsoQuant and 3-prime sequencing headers are generated from CanonicalOutputWriter. NA denotes unavailable evidence, not proof of no change. Development commits using the same version are distinguished by commit SHA.

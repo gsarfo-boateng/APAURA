@@ -1,6 +1,6 @@
 # APAURA 0.10.1 statistical review candidate (historical development record)
 
-> Historical record for earlier builds. APAURA v1.0.0 uses QL-DM for replicated bulk comparisons and APD permutation for descriptive unreplicated comparisons. Earlier releases retain their historical defaults. See [the updated algorithm](ALGORITHM.md) for scope and eligibility.
+> Historical record for earlier builds. APAURA v1.0.0 uses QL-DM for replicated bulk comparisons and APD permutation for descriptive unreplicated comparisons. Earlier releases retain their historical defaults. See [the updated algorithm](../ALGORITHM.md) for scope and eligibility.
 
 
 Base: uploaded consolidated source snapshot from commit 086f5e3. This is a single review candidate, not a released replacement. The previous corrected source backend remains the default and the existing historical embedded binaries remain available. The new wrapper and statistics are different from earlier releases; retain the old complete APAURA JAR when byte-for-byte historical reproduction is required.
@@ -94,4 +94,4 @@ cell compositions, donor correlations and complex architectures, and uses
 a small number of genes and batches. It is a screen, not a universal
 calibration certificate or a replacement for biological validation.
 
-The [final CLL short-read calibration](../benchmark/CLL_CALIBRATION.md) supports retaining moderated DM as default. The optional single-cell QL-DM remains provisional.
+The [final CLL short-read calibration](../../benchmark/CLL_CALIBRATION.md) supports retaining moderated DM as default. The optional single-cell QL-DM remains provisional.

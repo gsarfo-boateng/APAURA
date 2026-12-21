@@ -1,6 +1,6 @@
 # miR375 — mouse single-cell RNA-seq
 
-> **Historical benchmark record:** Results and commands below describe prior runs. They have not been regenerated with the consolidated review candidate. See [current validation boundaries](../../../docs/REVIEW_CANDIDATE_DISTRIBUTION.md); do not treat historical p-values as validated new results.
+> **Historical benchmark record:** Commands and results in this file describe earlier builds. See [final v1.0.0 validation](FINAL_VALIDATION.md) for the audited benchmark results; do not mix historical and current statistics.
 
 
 [GSE178826](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178826) WT and [GSE208224](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE208224) KO. Four biological libraries, 6,212 published cells; four runs per library are technical components, not independent replicates.
