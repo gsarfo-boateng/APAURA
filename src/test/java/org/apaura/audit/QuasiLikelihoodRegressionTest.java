@@ -91,4 +91,33 @@ class QuasiLikelihoodRegressionTest {
         QuasiDirichletMultinomial.BatchResult r = QuasiDirichletMultinomial.test(ev, QuasiDirichletMultinomial.Working.COMMON);
         assertTrue(r.get("shift").pvalue < 1e-4);
     }
+
+    @Test
+    void zeroDispersionGenesAreTestedAndLeaveThePriorUnchanged() {
+        Random rng = new Random(7);
+        List<ModeratedDirichletMultinomial.Event> background = new ArrayList<>();
+        for (int g = 0; g < 60; g++) {
+            int[][] x = new int[6][2];
+            for (int s = 0; s < 6; s++) {
+                double p = 0.3 + 0.4 * rng.nextDouble();
+                for (int r = 0; r < 400; r++) x[s][rng.nextDouble() < p ? 0 : 1]++;
+            }
+            background.add(new ModeratedDirichletMultinomial.Event("bg" + g, x, new int[]{0, 0, 0, 1, 1, 1}));
+        }
+        List<ModeratedDirichletMultinomial.Event> all = new ArrayList<>(background);
+        all.add(new ModeratedDirichletMultinomial.Event("switch",
+                new int[][]{{300, 0}, {250, 0}, {280, 0}, {0, 310}, {0, 260}, {0, 290}}, new int[]{0, 0, 0, 1, 1, 1}));
+        all.add(new ModeratedDirichletMultinomial.Event("identical",
+                new int[][]{{100, 100}, {100, 100}, {100, 100}, {100, 100}, {100, 100}, {100, 100}}, new int[]{0, 0, 0, 1, 1, 1}));
+        QuasiDirichletMultinomial.BatchResult only = QuasiDirichletMultinomial.test(background, QuasiDirichletMultinomial.Working.COMMON);
+        QuasiDirichletMultinomial.BatchResult with = QuasiDirichletMultinomial.test(all, QuasiDirichletMultinomial.Working.COMMON);
+        QuasiDirichletMultinomial.Result sw = with.get("switch"), id = with.get("identical");
+        assertTrue(sw.converged && sw.pvalue < 1e-10, "a complete switch must be tested and significant");
+        assertTrue(id.converged && id.pvalue > 0.99, "identical replicates must give p = 1");
+        assertEquals(0.0, sw.dispersion, 0.0);
+        // zero dispersions must not move the prior fitted from the other genes
+        assertEquals(only.results.get(0).precision > 0, true);
+        assertEquals(Double.isInfinite(only.priorDf), Double.isInfinite(with.priorDf));
+        if (!Double.isInfinite(only.priorDf)) assertEquals(only.priorDf, with.priorDf, 0.05 * only.priorDf);
+    }
 }

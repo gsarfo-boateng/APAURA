@@ -104,7 +104,9 @@ public final class QuasiDirichletMultinomial {
             d[g] = fit.residualDf;
             s2a[g] = fit.pearsonGroup[0] / fit.dfGroup[0]; s2b[g] = fit.pearsonGroup[1] / fit.dfGroup[1];
             da[g] = fit.dfGroup[0]; db[g] = fit.dfGroup[1]; wa[g] = fit.weight[0]; wb[g] = fit.weight[1];
-            ok[g] = Double.isFinite(lr[g]) && Double.isFinite(s2[g]) && s2[g] > 0 && d[g] > 0;
+            // A zero Pearson dispersion (replicates fit exactly, e.g. a complete switch or
+            // identical samples) is still tested; it is floored only for prior estimation.
+            ok[g] = Double.isFinite(lr[g]) && Double.isFinite(s2[g]) && s2[g] >= 0 && d[g] > 0;
         }
 
         if (working == Working.COMMON_WELCH) return welch(events, phi, lr, df1, s2a, s2b, da, db, wa, wb, ok, out, id);
@@ -220,7 +222,13 @@ public final class QuasiDirichletMultinomial {
     }
 
     /** Scaled-F prior for dispersions (limma fitFDist moment method); returns {d0, s0^2}. */
-    static double[] fitScaledF(double[] s2, double[] d, boolean[] ok) {
+    static double[] fitScaledF(double[] s2In, double[] d, boolean[] ok) {
+        // Zero dispersions (exact fits) are tested but carry no information about the
+        // spread of dispersions, so they are left out of the prior estimate.
+        double[] s2 = s2In;
+        boolean[] use = new boolean[s2In.length];
+        for (int i = 0; i < s2In.length; i++) use[i] = ok[i] && s2In[i] > 0;
+        ok = use;
         int m = 0;
         double sumE = 0;
         double[] e = new double[s2.length];

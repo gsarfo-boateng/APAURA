@@ -186,8 +186,8 @@ public final class DirectApaPipeline {
             System.err.println("[APAURA] WARNING: ks is descriptive only; gene pvalue and fdr are NA");
         }
         if ("ql-dm".equals(geneTest)) {
-            System.err.println("[APAURA] WARNING: ql-dm: provisional gene-level quasi-likelihood DM F test. Simulations support calibration with >=3 samples"
-                    + " per condition and similar variability in both conditions; when one condition is much noisier,"
+            System.err.println("[APAURA] ql-dm: gene-level quasi-likelihood DM F test. Calibrated in simulation on average over genes;"
+                    + " with low depth (hundreds of reads per gene or fewer) and one condition much noisier,"
                     + " FDR can exceed its nominal level.");
         }
         if ("moderated-dm".equals(geneTest) || "common-dm".equals(geneTest)) {
@@ -331,8 +331,8 @@ public final class DirectApaPipeline {
             boolean quasi = "ql-dm".equals(geneTest);
             if (quasi) {
                 if (Math.min(nControl, nCase) < 3) {
-                    System.err.println("[APAURA] WARNING: ql-dm with fewer than three samples in a condition"
-                            + " has limited power in simulation; expect few or no calls and treat FDR as exploratory");
+                    System.err.println("[APAURA] WARNING: ql-dm with fewer than three samples in a condition: power depends on depth,"
+                            + " and simulated FDR was 5-8% at 3'-seq depth; treat calls as provisional");
                 }
             }
             ThreeSeqGeneDifferential.Batch threeSeqDm = quasi

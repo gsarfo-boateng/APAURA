@@ -2,6 +2,7 @@
 # Quasi-likelihood F test versus the chi-square moderated DM LRT on the same simulated genes.
 #   bash tests/validation/run_ql_check.sh [OUTDIR]
 #   SIZES="2 3 6" SCENARIOS="equal depth disp both" STREAMS=4 FIRST_STREAM=1 GENES=2000 JOBS=4
+#   3'-seq-like depth: SCENARIOS="deep deepdisp deepboth"; non-DM compositions: SCENARIOS="lnorm lnormdisp lnormdeep lnormdeepdisp"
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 OUT=${1:-$HOME/APAURA_ql_check_$(date +%Y%m%d_%H%M%S)}

@@ -4,6 +4,7 @@
 
 ### First formal release
 
+- `ql-dm`: genes whose replicates fit exactly (zero Pearson dispersion, e.g. a complete PAS switch, or identical replicates) are now tested instead of reported NA; they are excluded only from the empirical-Bayes prior estimate. Simulation scenarios at 3'-seq depth and with logistic-normal compositions added to `tests/validation/QlHeadToHead.java`; calibration text, runtime warnings and limitations updated to match.
 - Include opt-in short-read event and single-cell pseudobulk QL-DM without changing their respective moderated DM and JS permutation defaults. Clarify single-cell support labels and compact short-read summary semantics without adding canonical columns. Archive the [CLL calibration](benchmark/CLL_CALIBRATION.md), including event-level limitations and the exact native statistical replay.
 
 - Freeze the validated bulk inference implementation at source checkpoint b0f1828. Update the version, citation and cross-platform distribution; no change to statistical kernels. QL-DM is provisional, especially at 2 vs 2 and under unequal dispersion.
